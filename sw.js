@@ -3,7 +3,7 @@
    version (utile quand vous ajoutez un module) ; hors-ligne, la copie en
    cache prend le relais. Tout fichier chargé une fois est mis en cache
    automatiquement — rien à déclarer ici quand vous ajoutez un module. */
-const VERSION = 'eco-v2';
+const VERSION = 'eco-v3';
 const SHELL = ['./', './index.html', './css/style.css', './js/core.js', './manifest.webmanifest', './icons/icon.svg'];
 
 self.addEventListener('install', (e) => {

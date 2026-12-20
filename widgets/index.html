@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f1ea">
+<title>Installer les widgets · Écosystème</title>
+<style>
+  :root { --bg:#f4f1ea; --card:#fbf9f4; --line:#ddd6c8; --text:#22201c; --muted:#6b655b; --accent:#b4532a; --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#181715; --card:#222120; --line:#3a3835; --text:#ebe6dc; --muted:#a39d91; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 -apple-system,"Segoe UI",system-ui,sans-serif; }
+  main { max-width:680px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-family:var(--serif); font-size:34px; line-height:1.15; margin:0 0 6px; }
+  h2 { font-family:var(--serif); font-size:22px; margin:34px 0 10px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  ol { padding-left:22px; } li { margin:8px 0; }
+  .code { position:relative; background:var(--card); border:1px solid var(--line); border-radius:10px; margin:14px 0; }
+  .code pre { margin:0; padding:14px 16px; overflow:auto; max-height:260px; font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace; white-space:pre; }
+  .bar { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--line); }
+  .bar b { flex:1; font-size:14px; }
+  button { font:inherit; font-size:14px; font-weight:600; padding:8px 14px; border-radius:8px; border:0; background:var(--text); color:var(--bg); cursor:pointer; }
+  button.ok { background:#3d7a4f; color:#fff; }
+  details { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin:10px 0; }
+  summary { cursor:pointer; font-weight:600; }
+  a { color:var(--accent); }
+  .note { color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Widgets iPhone</h1>
+  <p class="sub">Mot du jour, calendrier et résumé sur l'écran d'accueil, avec l'app gratuite <b>Scriptable</b>.</p>
+
+  <h2>Installation (une seule fois)</h2>
+  <ol>
+    <li>Installez <a href="https://apps.apple.com/app/scriptable/id1405459188">Scriptable</a> depuis l'App Store.</li>
+    <li>Touchez <b>Copier l'installateur</b> ci-dessous.</li>
+    <li>Dans Scriptable, touchez <b>+</b> en haut à droite, collez (appui long → Coller), puis touchez le titre « Untitled Script » et renommez-le <b>Eco Installer</b>.</li>
+    <li>Touchez <b>▶</b> en bas à droite. Les 4 scripts s'installent : Eco Mot du jour, Eco Calendrier, Eco Résumé, Eco Sync.</li>
+  </ol>
+  <div class="code" id="inst"><div class="bar"><b>Eco Installer</b><button data-copy="inst">Copier l'installateur</button></div><pre>Chargement…</pre></div>
+
+  <h2>Ajouter un widget</h2>
+  <ol>
+    <li>Appui long sur l'écran d'accueil → <b>Modifier</b> (en haut à gauche) → <b>Ajouter un widget</b>.</li>
+    <li>Cherchez <b>Scriptable</b>, choisissez la taille, ajoutez-le.</li>
+    <li>Touchez le widget (toujours en mode modification) → <b>Script</b> → choisissez « Eco Mot du jour », « Eco Calendrier » ou « Eco Résumé ».</li>
+  </ol>
+  <p class="note">Écran verrouillé : appui long sur l'écran verrouillé → Personnaliser → Écran verrouillé → zone des widgets → Scriptable.</p>
+
+  <h2>Vos évènements et révisions</h2>
+  <p>Le mot du jour fonctionne tout seul. Pour afficher vos évènements et révisions : dans l'app, <b>Réglages → Copier les données pour les widgets</b>, puis lancez <b>Eco Sync</b> dans Scriptable.</p>
+
+  <h2>Mise à jour</h2>
+  <p>Relancez simplement <b>Eco Installer</b> : il remplace les scripts par leur dernière version.</p>
+
+  <h2>Scripts un par un</h2>
+  <p class="note">Seulement si l'installateur ne fonctionne pas : copiez un script, collez-le dans un nouveau script Scriptable et donnez-lui exactement le même nom.</p>
+  <div id="list"></div>
+</main>
+<script>
+  const NAMES = ['Eco Mot du jour', 'Eco Calendrier', 'Eco Résumé', 'Eco Sync'];
+  const texts = {};
+  const url = (n) => 'scriptable/' + encodeURIComponent(n) + '.js';
+  async function copy(id, btn) {
+    const t = texts[id]; if (!t) return;
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    const old = btn.textContent; btn.textContent = 'Copié'; btn.classList.add('ok');
+    setTimeout(() => { btn.textContent = old; btn.classList.remove('ok'); }, 2000);
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (b) copy(b.dataset.copy, b); });
+  fetch(url('Eco Installer'), { cache: 'no-cache' }).then((r) => r.text()).then((t) => { texts.inst = t; document.querySelector('#inst pre').textContent = t; });
+  const list = document.getElementById('list');
+  NAMES.forEach((n, i) => {
+    const d = document.createElement('details'); const id = 's' + i;
+    d.innerHTML = '<summary></summary><div class="code" id="' + id + '"><div class="bar"><b></b><button data-copy="' + id + '">Copier</button></div><pre>Chargement…</pre></div>';
+    d.querySelector('summary').textContent = n; d.querySelector('.bar b').textContent = n + '.js';
+    list.appendChild(d);
+    fetch(url(n), { cache: 'no-cache' }).then((r) => r.text()).then((t) => { texts[id] = t; d.querySelector('pre').textContent = t; });
+  });
+</script>
+</body>
+</html>

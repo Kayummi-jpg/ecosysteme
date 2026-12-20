@@ -51,8 +51,9 @@ App.registerModule({
           <h2>Widgets iPhone</h2>
           <p class="small muted">Les widgets (app gratuite <b>Scriptable</b>) affichent le mot du jour automatiquement.
           Pour qu'ils affichent aussi <b>vos évènements</b> et vos <b>révisions</b>, appuyez ci-dessous puis lancez le script
-          « Eco Sync » dans Scriptable (ou via un raccourci automatique). Voir le guide <code>widgets/LISEZMOI.md</code>.</p>
-          <button class="btn primary" id="s-sync">${App.icon('sparkles', 16)}Copier les données pour les widgets</button>
+          « Eco Sync » dans Scriptable (ou via un raccourci automatique).</p>
+          <div class="row wrap"><button class="btn primary" id="s-sync">${App.icon('sparkles', 16)}Copier les données pour les widgets</button>
+          <a class="btn" href="widgets/" target="_blank" rel="noopener">${App.icon('download', 16)}Installer les widgets</a></div>
         </section>
 
         <section class="card stack">
