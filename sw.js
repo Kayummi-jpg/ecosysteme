@@ -1,0 +1,32 @@
+/* Service worker : rend l'app utilisable hors-ligne.
+   Stratégie « réseau d'abord » : en ligne, vous avez toujours la dernière
+   version (utile quand vous ajoutez un module) ; hors-ligne, la copie en
+   cache prend le relais. Tout fichier chargé une fois est mis en cache
+   automatiquement — rien à déclarer ici quand vous ajoutez un module. */
+const VERSION = 'eco-v2';
+const SHELL = ['./', './index.html', './css/style.css', './js/core.js', './manifest.webmanifest', './icons/icon.svg'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 4000); // réseau lent → on bascule sur le cache
+      const res = await fetch(req, { signal: ctrl.signal });
+      clearTimeout(t);
+      if (res && res.ok) cache.put(req, res.clone());
+      return res;
+    } catch (err) {
+      const cached = await cache.match(req, { ignoreSearch: true });
+      return cached || (req.mode === 'navigate' ? cache.match('./index.html') : Response.error());
+    }
+  })());
+});

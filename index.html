@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Écosystème</title>
+  <meta name="description" content="Dashboard personnel : calendrier, mot du jour, langues, calcul mental.">
+  <meta name="theme-color" content="#f4f1ea">
+  <!-- iPhone : installation sur l'écran d'accueil -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Écosystème">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <nav id="nav" aria-label="Modules">
+      <div class="brand"><span class="brand-dot"></span><span class="brand-name">Écosystème</span></div>
+      <div id="nav-links"></div>
+    </nav>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+
+  <!-- Noyau -->
+  <script src="js/core.js"></script>
+  <!-- Bibliothèques partagées -->
+  <script src="js/lib/fsrs.js"></script>
+  <!-- Données -->
+  <script src="data/words.js"></script>
+  <script src="data/lang-es.js"></script>
+  <script src="data/lang-ru.js"></script>
+  <script src="data/lang-zh.js"></script>
+  <script src="data/claude-course.js"></script>
+  <!-- Modules : pour en ajouter un, créez js/modules/xxx.js et ajoutez une ligne ici -->
+  <script src="js/modules/dashboard.js"></script>
+  <script src="js/modules/calendar.js"></script>
+  <script src="js/modules/word.js"></script>
+  <script src="js/modules/languages.js"></script>
+  <script src="js/modules/flashcards.js"></script>
+  <script src="js/modules/claude.js"></script>
+  <script src="js/modules/mentalmath.js"></script>
+  <script src="js/modules/settings.js"></script>
+  <script>App.start();</script>
+</body>
+</html>

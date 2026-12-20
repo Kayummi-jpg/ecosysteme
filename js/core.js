@@ -1,0 +1,290 @@
+/* =====================================================================
+   ÉCOSYSTÈME — Noyau
+   ---------------------------------------------------------------------
+   Le noyau ne connaît AUCUN module en particulier. Chaque module
+   s'enregistre avec App.registerModule({...}) et reçoit :
+     - un stockage isolé  : App.store('monModule')
+     - une route          : #/monModule/...
+     - une carte optionnelle sur le dashboard : widget(el)
+   Voir docs/AJOUTER-UN-MODULE.md
+   ===================================================================== */
+(function () {
+  'use strict';
+
+  const PREFIX = 'eco:';
+  const modules = [];
+  const listeners = {};
+
+  /* ---------- Stockage local (par module, JSON) ---------- */
+  function store(ns) {
+    const k = (key) => PREFIX + ns + ':' + key;
+    return {
+      get(key, fallback) {
+        try {
+          const raw = localStorage.getItem(k(key));
+          return raw === null ? fallback : JSON.parse(raw);
+        } catch (e) { return fallback; }
+      },
+      set(key, value) {
+        localStorage.setItem(k(key), JSON.stringify(value));
+        emit('store:' + ns, { key, value });
+        return value;
+      },
+      update(key, fallback, fn) {
+        const v = fn(this.get(key, fallback));
+        return this.set(key, v);
+      },
+      remove(key) { localStorage.removeItem(k(key)); },
+    };
+  }
+
+  /* ---------- Bus d'évènements (communication entre modules) ---------- */
+  function on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); return () => off(evt, fn); }
+  function off(evt, fn) { listeners[evt] = (listeners[evt] || []).filter((f) => f !== fn); }
+  function emit(evt, data) { (listeners[evt] || []).forEach((f) => { try { f(data); } catch (e) { console.error(e); } }); }
+
+  /* ---------- Utilitaires ---------- */
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = (n) => String(n).padStart(2, '0');
+  const dateKey = (d) => { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const parseKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  /** Nombre de jours depuis le 1er janvier 2024 (heure locale) — sert à choisir le mot du jour. */
+  const dayNumber = (d) => { d = d || new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2024, 0, 1)) / 86400000); };
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+  const normalize = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+
+  /* ---------- Icônes (SVG en ligne, style trait) ---------- */
+  const P = {
+    home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+    calendar: '<rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+    book: '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5A2.5 2.5 0 0 1 6.5 19H20v3H6.5"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+    zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    left: '<path d="m15 18-6-6 6-6"/>',
+    right: '<path d="m9 18 6-6-6-6"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    volume: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+    flame: '<path d="M12 22c4 0 7-2.7 7-7 0-3-2-5.5-3.5-7-.3 2-1.5 3-2.5 3 0-3-1-6-4-9 0 4-4 6.5-4 12 0 4.3 3 8 7 8z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    chart: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+    layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
+    sparkles: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+    cards: '<rect x="3" y="7" width="13" height="14" rx="2.5"/><path d="M8 3.5h10.5A2.5 2.5 0 0 1 21 6v11"/>',
+    camera: '<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H8l1.5-2h5L16 6h2.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.5"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+    upload: '<path d="M12 21V9M7 14l5-5 5 5M5 3h14"/>',
+    text: '<path d="M4 7V5h16v2M9 19h6M12 5v14"/>',
+  };
+  const icon = (name, size) => '<svg class="ico" width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.layers) + '</svg>';
+
+  /* ---------- Synthèse vocale (gratuite, intégrée au navigateur) ---------- */
+  function speak(text, lang) {
+    if (!('speechSynthesis' in window)) return toast('Synthèse vocale indisponible sur cet appareil');
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang; u.rate = 0.9;
+    const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.replace('_', '-').toLowerCase().startsWith(lang.toLowerCase().slice(0, 2)));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  }
+
+  /* ---------- Interface : toast & modale ---------- */
+  function toast(msg, ms) {
+    const el = document.createElement('div');
+    el.className = 'toast'; el.textContent = msg;
+    document.getElementById('toast-root').appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, ms || 2200);
+  }
+
+  function modal(title, bodyHtml, opts) {
+    opts = opts || {};
+    const root = document.getElementById('modal-root');
+    const wrap = document.createElement('div');
+    wrap.className = 'modal-wrap';
+    wrap.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+      '<div class="modal-head"><h3>' + esc(title) + '</h3><button class="icon-btn" data-close aria-label="Fermer">' + icon('x') + '</button></div>' +
+      '<div class="modal-body">' + bodyHtml + '</div></div>';
+    const close = () => { wrap.classList.remove('show'); setTimeout(() => wrap.remove(), 200); document.removeEventListener('keydown', onKey); if (opts.onClose) opts.onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
+    document.addEventListener('keydown', onKey);
+    root.appendChild(wrap);
+    requestAnimationFrame(() => wrap.classList.add('show'));
+    return { el: wrap.querySelector('.modal-body'), close };
+  }
+
+  /* ---------- Paramètres globaux (thème, couleur d'accent) ---------- */
+  const settings = store('core');
+  const ACCENTS = ['#b4532a', '#2f5d8a', '#3d7a5a', '#9a3f5a', '#b07a1c', '#6b4f8a', '#1f6f78', '#5a554c'];
+  const OLD_ACCENTS = ['#7c6cff', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#a3a3a3'];
+  function applyTheme() {
+    const theme = settings.get('theme', 'light');
+    if (OLD_ACCENTS.includes(settings.get('accent', ''))) settings.remove('accent'); // ancienne palette → nouvelle
+    const accent = settings.get('accent', ACCENTS[0]);
+    const resolved = theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : theme;
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.setProperty('--accent', accent);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = resolved === 'light' ? '#f4f1ea' : '#181715';
+  }
+
+  /* ---------- Modules & routeur ---------- */
+  function registerModule(def) {
+    if (!def || !def.id || typeof def.render !== 'function') throw new Error('Module invalide : id et render() requis');
+    def.order = def.order == null ? 50 : def.order;
+    def.nav = def.nav !== false;
+    modules.push(def);
+    modules.sort((a, b) => a.order - b.order);
+  }
+  const getModule = (id) => modules.find((m) => m.id === id);
+  let current = null;
+
+  function parseRoute() {
+    const parts = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/').map(decodeURIComponent);
+    return { id: parts[0], params: parts.slice(1) };
+  }
+  function go(path) { location.hash = '#/' + path; }
+
+  function renderNav() {
+    const hidden = settings.get('hiddenModules', []);
+    const links = modules.filter((m) => m.nav && !hidden.includes(m.id));
+    document.getElementById('nav-links').innerHTML = links.map((m) =>
+      '<a href="#/' + m.id + '" data-id="' + m.id + '" style="--mc:' + (m.color || 'var(--accent)') + '">' + icon(m.icon) + '<span>' + esc(m.short || m.title) + '</span></a>'
+    ).join('');
+  }
+
+  function route() {
+    const { id, params } = parseRoute();
+    const mod = getModule(id) || getModule('dashboard');
+    if (current && current.destroy) { try { current.destroy(); } catch (e) { console.error(e); } }
+    current = mod;
+    const view = document.getElementById('view');
+    view.innerHTML = '';
+    view.className = 'view-' + mod.id;
+    document.querySelectorAll('#nav-links a').forEach((a) => a.classList.toggle('active', a.dataset.id === mod.id));
+    document.title = (mod.id === 'dashboard' ? '' : mod.title + ' · ') + 'Écosystème';
+    try { mod.render(view, params); } catch (e) { console.error(e); view.innerHTML = '<div class="card">Erreur dans le module « ' + esc(mod.title) + ' » : ' + esc(e.message) + '</div>'; }
+    view.scrollTop = 0; window.scrollTo(0, 0);
+  }
+
+  /* ---------- Sauvegarde / restauration (pour synchroniser Surface ⇄ iPhone) ---------- */
+  function exportAll() {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key.startsWith(PREFIX)) data[key] = localStorage.getItem(key);
+    }
+    return { app: 'ecosysteme', version: 1, exportedAt: new Date().toISOString(), data };
+  }
+  function importAll(obj) {
+    if (!obj || obj.app !== 'ecosysteme' || !obj.data) throw new Error('Fichier de sauvegarde non reconnu');
+    Object.keys(obj.data).forEach((k) => { if (k.startsWith(PREFIX)) localStorage.setItem(k, obj.data[k]); });
+  }
+
+  /* Sauvegarde COMPLÈTE : localStorage + données que les modules gardent ailleurs
+     (ex. photos des flashcards dans IndexedDB). Un module peut fournir :
+       backup()  → Promise<objet>   ;   restore(objet) → Promise */
+  async function backup() {
+    const out = exportAll(); out.extra = {};
+    for (const m of modules) {
+      if (typeof m.backup === 'function') { try { out.extra[m.id] = await m.backup(); } catch (e) { console.error(e); } }
+    }
+    return out;
+  }
+  async function restore(obj) {
+    importAll(obj);
+    for (const m of modules) {
+      if (typeof m.restore === 'function' && obj.extra && obj.extra[m.id]) await m.restore(obj.extra[m.id]);
+    }
+  }
+  /** Crée le fichier de sauvegarde : feuille de partage sur iPhone (iCloud Drive, AirDrop…), téléchargement sinon. */
+  async function saveBackupFile() {
+    const data = await backup();
+    const name = 'ecosysteme-sauvegarde-' + dateKey() + '.json';
+    const text = JSON.stringify(data);
+    const prev = settings.get('lastBackup', 0);
+    settings.set('lastBackup', Date.now());
+    const mobile = matchMedia('(pointer: coarse)').matches;
+    if (mobile && navigator.canShare) {
+      const file = new File([text], name, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Sauvegarde Écosystème' }); return 'shared'; }
+        catch (e) { if (e.name === 'AbortError') { settings.set('lastBackup', prev); return 'cancel'; } }
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    return 'downloaded';
+  }
+
+  /* ---------- Stockage protégé : demande au navigateur de ne jamais effacer les données ---------- */
+  async function persist() {
+    if (!navigator.storage || !navigator.storage.persist) return null;
+    try { return (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch (e) { return false; }
+  }
+  async function storageInfo() {
+    const info = { supported: !!(navigator.storage && navigator.storage.persist), persisted: false, usage: null, quota: null,
+      standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true };
+    try { if (navigator.storage && navigator.storage.persisted) info.persisted = await navigator.storage.persisted(); } catch (e) { /* ignoré */ }
+    try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); info.usage = e.usage; info.quota = e.quota; } } catch (e) { /* ignoré */ }
+    return info;
+  }
+
+  /* ---------- Rappel de sauvegarde ---------- */
+  function backupReminder() {
+    const every = settings.get('backupEvery', 7); // jours ; 0 = jamais
+    const now = Date.now();
+    if (!settings.get('lastBackup', 0)) { settings.set('lastBackup', now); return; } // première utilisation : on démarre le compteur
+    if (!every || document.querySelector('.modal-wrap')) return;
+    const since = Math.floor((now - settings.get('lastBackup', now)) / 86400000);
+    if (since < every || now < settings.get('backupSnooze', 0)) return;
+    const m = modal('Pensez à sauvegarder', `<p style="margin-top:0">Votre dernière sauvegarde date de <b>${since} jours</b>.
+      Vos données ne sont enregistrées que sur cet appareil : une sauvegarde vous protège en cas de perte, de changement d'appareil
+      ou d'effacement du navigateur, et sert à transférer vos données entre la Surface et l'iPhone.</p>
+      <p class="small muted">Enregistrez le fichier dans iCloud Drive ou OneDrive. Il contient tout, y compris les photos des flashcards.</p>
+      <div class="row wrap" style="margin-top:16px"><button class="btn ghost sm" id="bk-never">Ne plus rappeler</button><span class="spacer"></span>
+      <button class="btn" id="bk-later">Plus tard</button><button class="btn primary" id="bk-now">${icon('download', 16)}Sauvegarder maintenant</button></div>`);
+    m.el.querySelector('#bk-now').onclick = async () => {
+      const r = await saveBackupFile();
+      if (r !== 'cancel') { m.close(); toast('Sauvegarde créée ✓'); }
+    };
+    m.el.querySelector('#bk-later').onclick = () => { settings.set('backupSnooze', now + 2 * 86400000); m.close(); };
+    m.el.querySelector('#bk-never').onclick = () => { settings.set('backupEvery', 0); m.close(); toast('Rappel désactivé (réactivable dans Réglages)'); };
+  }
+
+  function start() {
+    applyTheme();
+    matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
+    modules.forEach((m) => { if (m.init) { try { m.init(); } catch (e) { console.error(e); } } });
+    renderNav();
+    window.addEventListener('hashchange', route);
+    route();
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
+    }
+    if (window.speechSynthesis) speechSynthesis.getVoices();
+    persist();
+    setTimeout(backupReminder, 2500);
+  }
+
+  window.App = {
+    registerModule, getModule, get modules() { return modules.slice(); },
+    store, on, off, emit, go, route, renderNav, applyTheme, start,
+    esc, pad, dateKey, parseKey, dayNumber, uid, shuffle, rand, normalize,
+    icon, speak, toast, modal, exportAll, importAll, backup, restore, saveBackupFile, persist, storageInfo, ACCENTS, settings,
+    data: {},
+  };
+})();
