@@ -83,7 +83,7 @@
     const cb = el.querySelector('#cl-cards');
     if (cb) cb.onclick = () => {
       if (!App.flash) return App.toast('Module Flashcards indisponible');
-      let deck = App.flash.decks().find((d) => d.name === DECK); if (!deck) deck = App.flash.newDeck(DECK, { color: '#b4532a' });
+      let deck = App.flash.decks().find((d) => d.name === DECK); if (!deck) deck = App.flash.newDeck(DECK, { id: 'claude', color: '#b4532a', created: 0 });
       const existing = new Set(Object.values(App.flash.cards()).filter((c) => c.deck === deck.id).map((c) => c.front));
       const fresh = l.cards.filter(([f]) => !existing.has(f));
       fresh.forEach(([f, b]) => App.flash.createBasic(deck.id, { front: f, back: b, tags: 'claude ' + ch.id }));

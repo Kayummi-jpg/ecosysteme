@@ -9,7 +9,7 @@ App.registerModule({
   order: 99,
   render(el) {
     const S = App.settings;
-    const theme = S.get('theme', 'dark');
+    const theme = S.get('theme', 'light');
     const accent = S.get('accent', App.ACCENTS[0]);
     const navHidden = S.get('hiddenModules', []);
     const dashHidden = S.get('dashHidden', []);
@@ -23,6 +23,7 @@ App.registerModule({
     el.innerHTML = `
       <div class="page-head"><div><h1>Réglages</h1><div class="sub">Personnalisez votre écosystème</div></div></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+        <section class="card stack" id="s-syncbox" style="grid-column:1/-1"></section>
         <section class="card stack">
           <h2>Apparence</h2>
           <label class="field"><span>Votre prénom (accueil)</span><input type="text" id="s-name" value="${App.esc(S.get('name', ''))}" placeholder="Facultatif"></label>
@@ -102,6 +103,50 @@ App.registerModule({
       document.querySelectorAll('#nav-links a').forEach((a) => a.classList.toggle('active', a.dataset.id === 'settings'));
     }));
 
+    // --- Synchronisation entre appareils (js/sync.js) ---
+    const syncBox = el.querySelector('#s-syncbox');
+    const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'à l\'instant' : m < 60 ? 'il y a ' + m + ' min' : m < 1440 ? 'il y a ' + Math.round(m / 60) + ' h' : 'il y a ' + Math.round(m / 1440) + ' j'; };
+    const drawSync = () => {
+      if (!document.body.contains(syncBox)) return;
+      const st = EcoSync.status();
+      if (st.connected) {
+        syncBox.innerHTML = `<h2>Synchronisation</h2>
+          <div class="bk-status"><div class="row wrap">${st.error ? `<span class="bk-warn">Problème de synchro</span><span class="small muted">${App.esc(st.error)}</span>` : `<span class="bk-ok">${App.icon('check', 15)}Synchronisé</span><span class="small muted">${st.running ? 'synchronisation en cours…' : st.last ? 'dernière synchro ' + ago(st.last) : 'pas encore synchronisé'}</span>`}</div>
+          <div class="small muted" style="margin-top:6px">Cet appareil (${App.esc(st.device)}) est relié au dépôt privé <b style="color:var(--text)">${App.esc(st.repo)}</b>. Vos changements y sont envoyés automatiquement quelques secondes après chaque modification, et les changements de l'autre appareil arrivent à l'ouverture de l'app (puis toutes les 90 s).</div></div>
+          <div class="row wrap"><button class="btn primary" id="sy-now" ${st.running ? 'disabled' : ''}>Synchroniser maintenant</button>
+          ${st.error && /sécurité/.test(st.error) ? '<button class="btn danger" id="sy-force">Forcer la synchro</button>' : ''}
+          <span class="spacer"></span><button class="btn ghost sm" id="sy-off">Déconnecter cet appareil</button></div>`;
+        syncBox.querySelector('#sy-now').onclick = () => EcoSync.sync({ full: true, manual: true }).then(() => App.toast('Synchronisé')).catch(() => {});
+        const f = syncBox.querySelector('#sy-force');
+        if (f) f.onclick = () => { if (confirm('Forcer la synchro ? Des éléments seront supprimés sur un des appareils. L\'historique du dépôt GitHub permet de revenir en arrière.')) EcoSync.sync({ full: true, manual: true, force: true }).then(() => App.toast('Synchronisé')).catch(() => {}); };
+        syncBox.querySelector('#sy-off').onclick = async () => { if (!confirm('Déconnecter cet appareil ? Ses données restent ici, mais ne seront plus synchronisées.')) return; await EcoSync.disconnect(); drawSync(); };
+        return;
+      }
+      const repo = EcoSync.status().repo || 'Kayummi-jpg/ecosysteme-donnees';
+      syncBox.innerHTML = `<h2>Synchronisation iPhone ⇄ Surface</h2>
+        <p class="small muted" style="margin:0">Une fois reliés, vos appareils partagent automatiquement toutes les données (agenda, progression, cartes et photos…), via votre dépôt GitHub <b>privé</b> <code>${App.esc(repo)}</code>. À faire une fois sur <b>chaque</b> appareil :</p>
+        <ol class="small" style="margin:0;padding-left:20px;line-height:1.7">
+          <li>Ouvrez <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → créer un jeton</a> (connecté à votre compte).</li>
+          <li><b>Token name</b> : « Écosystème ${App.esc(EcoSync.status().device)} » · <b>Expiration</b> : la plus longue proposée.</li>
+          <li><b>Repository access</b> : « Only select repositories » → <code>ecosysteme-donnees</code>.</li>
+          <li><b>Permissions</b> → Repositories → <b>Contents</b> : « Read and write ».</li>
+          <li><b>Generate token</b>, copiez-le et collez-le ci-dessous.</li>
+        </ol>
+        <div class="row wrap" style="align-items:flex-end">
+          <label class="field" style="flex:2;min-width:220px"><span>Jeton (github_pat_…)</span><input type="password" id="sy-token" style="width:100%" autocomplete="off" spellcheck="false" placeholder="Collez le jeton ici"></label>
+          <label class="field" style="flex:1;min-width:200px"><span>Dépôt</span><input type="text" id="sy-repo" style="width:100%" value="${App.esc(repo)}" spellcheck="false"></label>
+          <button class="btn primary" id="sy-go">Relier cet appareil</button></div>
+        <p class="small faint" style="margin:0">Le jeton reste sur cet appareil et ne donne accès qu'à ce dépôt. Première synchro : les données des deux appareils sont réunies (rien n'est effacé).</p>`;
+      syncBox.querySelector('#sy-go').onclick = async (e) => {
+        const b = e.currentTarget; b.disabled = true; b.textContent = 'Connexion…';
+        try { await EcoSync.connect(syncBox.querySelector('#sy-token').value, syncBox.querySelector('#sy-repo').value); App.toast('Appareil relié et synchronisé'); }
+        catch (err) { App.toast(err.message, 5000); }
+        drawSync();
+      };
+    };
+    if (window.EcoSync) { drawSync(); const offSync = EcoSync.onChange(() => { if (document.body.contains(syncBox)) drawSync(); else offSync(); }); }
+    else syncBox.remove();
+
     // --- Widgets iPhone : chaque module peut fournir widgetData() ---
     el.querySelector('#s-sync').addEventListener('click', async () => {
       const payload = { app: 'ecosysteme-widgets', generatedAt: new Date().toISOString(), modules: {} };
@@ -155,6 +200,7 @@ App.registerModule({
     el.querySelector('#s-reset').addEventListener('click', () => {
       if (!confirm('Effacer toutes les données de l\'écosystème sur cet appareil ? (Exportez d\'abord si besoin.)')) return;
       Object.keys(localStorage).filter((k) => k.startsWith('eco:')).forEach((k) => localStorage.removeItem(k));
+      if (window.EcoSync) EcoSync.forget(); // déconnecte la synchro : l'effacement ne se propage PAS à l'autre appareil
       try { const q = indexedDB.deleteDatabase('eco-flash'); q.onsuccess = q.onerror = q.onblocked = () => location.reload(); }
       catch (e) { location.reload(); }
     });

@@ -37,6 +37,22 @@
   const addLog = (e) => S.update('log', [], (l) => { l.push(e); return l.length > 12000 ? l.slice(-10000) : l; });
   // Entrée du journal : [horodatage, idCarte, note, étatAvant, idPaquet]
 
+  // Paquet par défaut avec un id fixe : identique sur tous les appareils (pas de doublon à la synchro)
+  const DEFAULT_DECK = { id: 'general', color: COLORS[0], created: 0 };
+  /* Paquets créés automatiquement sur chaque appareil avant la synchro (ids différents) :
+     on les réunit sous leur id fixe, cartes comprises. */
+  function unifyDecks() {
+    const ds = decks(); const moved = {};
+    [['Général', 'general'], ['Claude & Claude Code', 'claude']].forEach(([name, fid]) => {
+      const same = ds.filter((d) => d.name === name && d.id !== fid);
+      if (!same.length) return;
+      if (!ds.some((d) => d.id === fid)) ds.push(Object.assign({}, same[0], { id: fid }));
+      same.forEach((d) => { moved[d.id] = fid; });
+    });
+    if (!Object.keys(moved).length) return;
+    saveDecks(ds.filter((d) => !moved[d.id]));
+    S.update('cards', {}, (all) => { Object.values(all).forEach((c) => { if (moved[c.deck]) c.deck = moved[c.deck]; }); return all; });
+  }
   function newDeck(name, extra) {
     const d = Object.assign({ id: App.uid(), name: name || 'Nouveau paquet', color: COLORS[decks().length % COLORS.length], newPerDay: 20, maxReviews: 200, tts: '', created: Date.now() }, extra || {});
     saveDecks(decks().concat(d));
@@ -187,7 +203,7 @@
 
   function render(el, params) {
     keyHandler = null;
-    if (!decks().length) newDeck('Général');
+    unifyDecks(); if (!decks().length) newDeck('Général', DEFAULT_DECK);
     const tab = params[0] || 'decks';
     if (tab === 'review') return reviewView(el, params[1] || 'all');
     const due = dueTotal('all');
@@ -727,8 +743,15 @@
     async restore(data) {
       for (const [id, v] of Object.entries(data.images || {})) { await IDB.put(id, v); imgCache.set(id, v); }
     },
+    // Synchro automatique (js/sync.js) : les photos utilisées par les cartes, une par fichier
+    syncBlobs: {
+      ids() { const ids = new Set(); Object.values(cards()).forEach((c) => ['frontImg', 'backImg', 'img'].forEach((k) => c[k] && ids.add(c[k]))); return [...ids]; },
+      get: (id) => getImg(id).catch(() => null),
+      async has(id) { return !!(await IDB.get(id).catch(() => null)); },
+      async put(id, v) { await IDB.put(id, v); imgCache.set(id, v); },
+    },
     widget(el) {
-      if (!decks().length) newDeck('Général');
+      unifyDecks(); if (!decks().length) newDeck('Général', DEFAULT_DECK);
       const all = Object.values(cards()), lg = log(); let tot = 0;
       const rows = decks().map((d) => { const p = pools(d, all, lg); const n = p.neu.length + p.learn.length + p.rev.length; tot += n; return { d, p, n }; });
       el.innerHTML = `<div class="row" style="margin-bottom:10px"><span class="stat"><b>${tot}</b><span>carte(s) à voir aujourd'hui</span></span><span class="spacer"></span>${tot ? '<a class="btn primary sm" href="#/flash/review/all">Réviser</a>' : '<a class="btn sm" href="#/flash/add">Ajouter</a>'}</div>

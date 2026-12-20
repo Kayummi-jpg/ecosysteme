@@ -27,6 +27,7 @@
       },
       set(key, value) {
         localStorage.setItem(k(key), JSON.stringify(value));
+        if (window.EcoSync) EcoSync.touch(k(key)); // note la modification pour la synchro
         emit('store:' + ns, { key, value });
         return value;
       },
@@ -34,7 +35,7 @@
         const v = fn(this.get(key, fallback));
         return this.set(key, v);
       },
-      remove(key) { localStorage.removeItem(k(key)); },
+      remove(key) { localStorage.removeItem(k(key)); if (window.EcoSync) EcoSync.touch(k(key)); },
     };
   }
 
@@ -189,7 +190,7 @@
   }
   function importAll(obj) {
     if (!obj || obj.app !== 'ecosysteme' || !obj.data) throw new Error('Fichier de sauvegarde non reconnu');
-    Object.keys(obj.data).forEach((k) => { if (k.startsWith(PREFIX)) localStorage.setItem(k, obj.data[k]); });
+    Object.keys(obj.data).forEach((k) => { if (k.startsWith(PREFIX)) { localStorage.setItem(k, obj.data[k]); if (window.EcoSync) EcoSync.touch(k); } });
   }
 
   /* Sauvegarde COMPLÈTE : localStorage + données que les modules gardent ailleurs
@@ -249,6 +250,8 @@
     const now = Date.now();
     if (!settings.get('lastBackup', 0)) { settings.set('lastBackup', now); return; } // première utilisation : on démarre le compteur
     if (!every || document.querySelector('.modal-wrap')) return;
+    // Synchro active et récente : les données sont déjà copiées (avec historique) dans le dépôt privé
+    if (window.EcoSync && EcoSync.connected() && now - EcoSync.status().last < every * 86400000) return;
     const since = Math.floor((now - settings.get('lastBackup', now)) / 86400000);
     if (since < every || now < settings.get('backupSnooze', 0)) return;
     const m = modal('Pensez à sauvegarder', `<p style="margin-top:0">Votre dernière sauvegarde date de <b>${since} jours</b>.
@@ -277,6 +280,7 @@
     }
     if (window.speechSynthesis) speechSynthesis.getVoices();
     persist();
+    if (window.EcoSync) EcoSync.startAuto();
     setTimeout(backupReminder, 2500);
   }
 
