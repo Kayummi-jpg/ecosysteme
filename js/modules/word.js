@@ -41,11 +41,41 @@
   const cards = () => S.get('cards', {});
   const dayToDate = (d) => { const x = new Date(2024, 0, 1); x.setDate(x.getDate() + d); return x; };
 
-  function wordHtml(w, big) {
+  /** Prononciation, synonymes, étymologie : dans le mot lui-même ou dans data/words-info.js */
+  const extra = (w) => {
+    const i = (window.ECO_WORDS_INFO || {})[w.w] || [];
+    return { ipa: w.ipa || i[0] || '', syn: w.syn || i[1] || '', ety: w.ety || i[2] || '' };
+  };
+  const dictUrl = (w) => 'https://en.wiktionary.org/wiki/' + encodeURIComponent(w.w.replace(/ /g, '_'));
+  function wordHtml(w, big, full) {
+    const x = extra(w); const mine = (S.get('sentences', {})[w.w] || []);
     return `<div class="${big ? 'word-big' : ''}" style="${big ? '' : 'font-family:var(--font-display);font-size:32px;font-weight:600'}"><b>${App.esc(w.w)}</b></div>
-      <div class="word-meta"><i>${App.esc(w.t)}</i></div>
+      <div class="word-meta"><i>${App.esc(w.t)}</i>${x.ipa ? ` <span class="word-ipa">${App.esc(x.ipa)}</span>` : ''}</div>
       <div class="word-fr">${App.esc(w.fr)}</div>
-      <div class="word-ex">${App.esc(w.ex)}<span class="fr">${App.esc(w.exfr)}</span></div>`;
+      <div class="word-ex">${App.esc(w.ex)}<span class="fr">${App.esc(w.exfr)}</span></div>
+      ${full !== false && (x.syn || x.ety) ? `<div class="word-more">
+        ${x.syn ? `<div><span class="word-lbl">Synonymes</span>${App.esc(x.syn)}</div>` : ''}
+        ${x.ety ? `<div><span class="word-lbl">Origine</span>${App.esc(x.ety)}</div>` : ''}</div>` : ''}
+      ${full !== false && mine.length ? `<div class="word-more"><span class="word-lbl">Vos phrases</span>${mine.map((s) => `<div class="word-mine">${App.esc(s)}</div>`).join('')}</div>` : ''}`;
+  }
+  /** Effet de génération : écrire sa propre phrase avec le mot ancre bien mieux le sens. */
+  function sentenceBox(w, onSave) {
+    return `<div class="word-gen"><label class="field" style="margin:0"><span>Écrivez votre propre phrase avec <b>${App.esc(w.w)}</b> — l'effort de production ancre le mot.</span>
+      <textarea id="w-sent" rows="2" lang="en" placeholder="My ${App.esc(w.w)}…"></textarea></label>
+      <div class="row" style="margin-top:8px"><span class="small muted" id="w-sent-fb"></span><span class="spacer"></span><button class="btn sm primary" id="w-sent-save">Enregistrer</button></div></div>`;
+  }
+  function bindSentence(root, w, after) {
+    const b = root.querySelector('#w-sent-save'); if (!b) return;
+    b.onclick = () => {
+      const v = root.querySelector('#w-sent').value.trim(); const fb = root.querySelector('#w-sent-fb');
+      if (!v) return;
+      const stem = w.w.toLowerCase().slice(0, Math.max(4, w.w.length - 3));
+      if (!v.toLowerCase().includes(stem)) { fb.textContent = 'La phrase doit contenir le mot.'; return; }
+      S.update('sentences', {}, (x) => { x[w.w] = (x[w.w] || []).concat(v).slice(-5); return x; });
+      // Produire le mot compte comme une révision réussie
+      S.update('cards', {}, (cs) => { const c = cs[w.w]; if (!c || c.due <= Date.now()) cs[w.w] = FSRS.review(c || FSRS.newCard(w.w), 3); return cs; });
+      App.toast('Phrase enregistrée'); if (after) after();
+    };
   }
 
   let tab = 'today', offset = 0;
@@ -79,10 +109,13 @@
         <div class="row wrap" style="margin-top:22px">
           <button class="btn" id="w-say">${App.icon('volume', 16)}Écouter</button>
           <button class="btn" id="w-say-ex">${App.icon('volume', 16)}Écouter l'exemple</button>
+          <a class="btn ghost" href="${dictUrl(w)}" target="_blank" rel="noopener">${App.icon('search', 16)}Dictionnaire</a>
           <span class="spacer"></span>
           <button class="btn primary" id="w-quiz">Faire le quiz</button>
         </div>
+        ${sentenceBox(w)}
       </div>`;
+    bindSentence(body, w, () => renderToday(body, el));
     body.querySelector('#w-say').onclick = () => App.speak(w.w, 'en-GB');
     body.querySelector('#w-say-ex').onclick = () => App.speak(w.ex, 'en-GB');
     body.querySelector('#w-prev').onclick = () => { offset--; renderToday(body, el); };
@@ -120,8 +153,14 @@
     if (pool.length < n) pool = pool.concat(App.shuffle(scored.filter((x) => !x.due)));
     pool = pool.slice(0, n);
     return pool.map(({ w }) => {
-      const type = App.shuffle(['en-fr', 'fr-en', 'blank'])[0];
+      // Les mots déjà bien connus passent au rappel ÉCRIT (plus exigeant, donc plus efficace)
+      const c = cs[w.w]; const strong = c && c.S >= 4;
+      const types = strong ? ['type', 'type', 'blank', 'fr-en', 'syn'] : ['en-fr', 'fr-en', 'blank', 'type', 'syn'];
+      let type = App.shuffle(types)[0];
+      if (type === 'syn' && !extra(w).syn) type = 'fr-en';
       const others = App.shuffle(WORDS.filter((x) => x.w !== w.w)).slice(0, 3);
+      if (type === 'type') return { w, type, prompt: 'Écrivez le mot anglais', term: App.esc(w.fr) + `<div class="small muted" style="margin-top:6px">${w.w[0]}${'·'.repeat(Math.max(0, w.w.length - 1))} (${w.w.length} lettres)</div>`, answer: w.w };
+      if (type === 'syn') return { w, type, prompt: 'Quel mot a pour synonymes…', term: '<span style="font-size:22px">' + App.esc(extra(w).syn) + '</span>', answer: w.w, options: App.shuffle([w.w].concat(others.map((o) => o.w))) };
       if (type === 'en-fr') return { w, type, prompt: 'Que signifie ce mot ?', term: '<b>' + App.esc(w.w) + '</b>', answer: w.fr, options: App.shuffle([w.fr].concat(others.map((o) => o.fr))) };
       if (type === 'fr-en') return { w, type, prompt: 'Quel mot anglais signifie…', term: App.esc(w.fr), answer: w.w, options: App.shuffle([w.w].concat(others.map((o) => o.w))) };
       const re = new RegExp('\\b' + w.w.slice(0, Math.max(4, w.w.length - 3)) + '\\w*', 'i');
@@ -149,22 +188,48 @@
       body.innerHTML = `<div class="card lesson-box">
         <div class="lesson-top" style="margin-bottom:16px"><div class="progress"><i style="width:${i / qs.length * 100}%"></i></div><span class="small muted">${i + 1}/${qs.length}</span></div>
         <div class="ex-prompt">${q.prompt}</div><div class="ex-term" style="font-size:30px">${q.term}</div>
-        <div>${q.options.map((o, k) => `<button class="quiz-opt" data-k="${k}">${App.esc(o)}</button>`).join('')}</div>
+        ${q.type === 'type' ? `<input type="text" id="q-in" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Votre réponse"><div class="row" style="margin-top:10px"><button class="btn ghost" id="q-dunno">Je ne sais pas</button><span class="spacer"></span><button class="btn primary" id="q-check">Vérifier</button></div>`
+          : `<div>${q.options.map((o, k) => `<button class="quiz-opt" data-k="${k}">${App.esc(o)}</button>`).join('')}</div>`}
         <div id="q-fb"></div></div>`;
+      const answer = (ok, b, near) => {
+        const secs = (Date.now() - t0) / 1000;
+        if (ok) score++;
+        // Note FSRS : erreur = 1, lent ou presque juste = 2, normal = 3, très rapide = 4
+        const grade = !ok ? 1 : near || secs > 12 ? 2 : secs < 4 && q.type !== 'type' ? 4 : 3;
+        S.update('cards', {}, (cs) => { cs[q.w.w] = FSRS.review(cs[q.w.w] || FSRS.newCard(q.w.w), grade); return cs; });
+        const x = extra(q.w);
+        body.querySelector('#q-fb').innerHTML = `<div class="feedback ${ok ? 'ok' : 'ko'}">${ok ? (near ? 'Presque — vérifiez l\'orthographe : ' + App.esc(q.answer) : 'Correct !') : 'Réponse : ' + App.esc(q.answer)}
+          <div style="color:var(--text);font-weight:400;margin-top:6px"><b>${App.esc(q.w.w)}</b> ${x.ipa ? '<span class="word-ipa">' + App.esc(x.ipa) + '</span>' : ''} — ${App.esc(q.w.fr)}<br><span class="muted">${App.esc(q.w.ex)}</span></div></div>
+          <div class="row" style="margin-top:12px"><button class="btn" id="q-say">${App.icon('volume', 16)}</button><span class="spacer"></span><button class="btn primary" id="q-next">Continuer</button></div>`;
+        body.querySelector('#q-say').onclick = () => App.speak(q.w.w, 'en-GB');
+        const nb = body.querySelector('#q-next'); nb.focus(); nb.onclick = () => { i++; next(); };
+      };
+      if (q.type === 'type') {
+        const inp = body.querySelector('#q-in'); setTimeout(() => inp.focus(), 30);
+        const check = () => {
+          if (body.querySelector('.feedback')) return;
+          const v = inp.value.trim().toLowerCase(); if (!v) return; inp.disabled = true;
+          const a = q.answer.toLowerCase(); const d = lev(v, a);
+          answer(d === 0 || (d === 1 && a.length >= 6), null, d === 1);
+        };
+        body.querySelector('#q-check').onclick = check;
+        inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } };
+        body.querySelector('#q-dunno').onclick = () => { if (!body.querySelector('.feedback')) { inp.disabled = true; answer(false); } };
+        return;
+      }
       body.querySelectorAll('.quiz-opt').forEach((b) => b.onclick = () => {
         if (body.querySelector('.quiz-opt.right')) return;
         const ok = q.options[+b.dataset.k] === q.answer;
-        const secs = (Date.now() - t0) / 1000;
         body.querySelectorAll('.quiz-opt').forEach((x) => { if (q.options[+x.dataset.k] === q.answer) x.classList.add('right'); });
-        if (!ok) b.classList.add('wrong'); else score++;
-        // Note FSRS : erreur = 1, lent = 2, normal = 3, très rapide = 4
-        const grade = !ok ? 1 : secs > 12 ? 2 : secs < 4 ? 4 : 3;
-        S.update('cards', {}, (cs) => { cs[q.w.w] = FSRS.review(cs[q.w.w] || FSRS.newCard(q.w.w), grade); return cs; });
-        body.querySelector('#q-fb').innerHTML = `<div class="feedback ${ok ? 'ok' : 'ko'}">${ok ? 'Correct !' : 'Réponse : ' + App.esc(q.answer)}
-          <div style="color:var(--text);font-weight:400;margin-top:6px"><b>${App.esc(q.w.w)}</b> — ${App.esc(q.w.fr)}<br><span class="muted">${App.esc(q.w.ex)}</span></div></div>
-          <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn primary" id="q-next">Continuer</button></div>`;
-        const nb = body.querySelector('#q-next'); nb.focus(); nb.onclick = () => { i++; next(); };
+        if (!ok) b.classList.add('wrong');
+        answer(ok, b);
       });
+    };
+    const lev = (a, b) => {
+      const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+      for (let j = 1; j <= b.length; j++) d[0][j] = j;
+      for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      return d[a.length][b.length];
     };
     if (!qs.length) { body.innerHTML = '<div class="card empty">Revenez demain pour débloquer plus de mots.</div>'; return; }
     next();
@@ -199,7 +264,7 @@
     render,
     widget(el) {
       const w = wordFor(today());
-      el.innerHTML = wordHtml(w) + `<div class="row" style="margin-top:14px"><button class="btn sm" id="ww-say">${App.icon('volume', 14)}Écouter</button><a class="btn sm" href="#/word/quiz">Quiz</a></div>`;
+      el.innerHTML = wordHtml(w, false, false) + `<div class="row" style="margin-top:14px"><button class="btn sm" id="ww-say">${App.icon('volume', 14)}Écouter</button><a class="btn sm" href="#/word/quiz">Quiz</a></div>`;
       el.querySelector('#ww-say').onclick = () => App.speak(w.w, 'en-GB');
     },
     widgetData() {

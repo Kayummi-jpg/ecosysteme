@@ -77,7 +77,7 @@ if (family === "accessoryInline") {
   const title = w.addText(word.w);
   title.font = new Font("Georgia-Bold", family === "small" ? 22 : family === "large" ? 36 : 26);
   title.textColor = TEXT; title.minimumScaleFactor = 0.5; title.lineLimit = 1;
-  const type = w.addText(word.t);
+  const type = w.addText(word.t + (word.ipa && family !== "small" ? "  " + word.ipa : ""));
   type.font = Font.italicSystemFont(11); type.textColor = MUTED;
   w.addSpacer(4);
 
