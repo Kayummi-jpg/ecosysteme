@@ -3,18 +3,31 @@
    version (utile quand vous ajoutez un module) ; hors-ligne, la copie en
    cache prend le relais. Tout fichier chargé une fois est mis en cache
    automatiquement — rien à déclarer ici quand vous ajoutez un module. */
-const VERSION = 'eco-v5';
+const VERSION = 'eco-v6';
+const EXTERNAL = ['flagcdn.com', 'cdn.jsdelivr.net'];
 const SHELL = ['./', './index.html', './css/style.css', './js/core.js', './js/sync.js','./manifest.webmanifest', './icons/icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'eco-ext').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  // Ressources externes immuables (drapeaux, carte du monde) : cache d'abord, gardées hors-ligne
+  if (EXTERNAL.includes(url.hostname)) {
+    e.respondWith(caches.open('eco-ext').then(async (cache) => {
+      const hit = await cache.match(req); if (hit) return hit;
+      const res = await fetch(req);
+      if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
+      return res;
+    }));
+    return;
+  }
+  if (url.origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     try {

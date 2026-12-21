@@ -139,7 +139,7 @@
     const prog = progress(L.id); const myRank = rank(L, levelOf(L));
     for (let ui = 0; ui < L.units.length; ui++) {
       const u = L.units[ui]; if (u.level && rank(L, u.level) < myRank) continue;
-      for (let li = 0; li < u.lessons.length; li++) if (!prog[lessonKey(L, ui, li)]) return { ui, li };
+      for (let li = 0; li < (u.lessons || []).length; li++) if (!prog[lessonKey(L, ui, li)]) return { ui, li };
     }
     return null;
   }

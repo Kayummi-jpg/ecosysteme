@@ -27,10 +27,10 @@
     const dueQ = dueQuestions().length;
     el.innerHTML = `<div class="page-head"><div><h1>Claude & Claude Code</h1><div class="sub">Prompting, Claude Code, skills, sous-agents, hooks, MCP, plugins — ${n}/${all.length} leçons</div></div><span class="spacer"></span>
       ${nextLesson() ? `<a class="btn primary" href="#/claude/lesson/${nextLesson().ch.id}/${nextLesson().l.id}">${n ? 'Continuer' : 'Commencer'}</a>` : ''}</div>
-      <div class="tabs">${[['path', 'Parcours'], ['quiz', 'Quiz' + (dueQ ? ' (' + dueQ + ')' : '')], ['memo', 'Mémo'], ['atelier', 'Atelier de prompts']].map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cl-body"></div>`;
+      <div class="tabs">${[['path', 'Parcours'], ['quiz', 'Quiz' + (dueQ ? ' (' + dueQ + ')' : '')], ['defis', 'Défis pratiques'], ['memo', 'Mémo'], ['atelier', 'Atelier de prompts']].map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cl-body"></div>`;
     el.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => App.go('claude/' + b.dataset.t));
     const body = el.querySelector('#cl-body');
-    ({ path: pathView, quiz: quizView, memo: memoView, atelier: workshopView }[tab] || pathView)(body);
+    ({ path: pathView, quiz: quizView, defis: challengeView, memo: memoView, atelier: workshopView }[tab] || pathView)(body);
   }
 
   /* ---------------- Parcours ---------------- */
@@ -160,6 +160,24 @@
       };
     };
     show();
+  }
+
+  /* ---------------- Défis pratiques ---------------- */
+  function challengeView(body) {
+    const list = C().challenges || []; const st = S.get('challenges', {});
+    const n = list.filter((c) => st[c.id]).length;
+    let lvl = null, html = '';
+    list.forEach((c) => {
+      if (c.level !== lvl) { if (lvl) html += '</div>'; lvl = c.level; html += `<div class="card cl-dfz"><div class="card-title">${esc(lvl)}</div>`; }
+      html += `<details class="cl-df ${st[c.id] ? 'done' : ''}"><summary><input type="checkbox" data-d="${c.id}" ${st[c.id] ? 'checked' : ''}><b>${esc(c.title)}</b><span class="small faint">${c.min} min</span></summary>
+        <div class="cl-df-body"><p>${esc(c.goal)}</p><ol>${c.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><p class="small muted"><b>Réussi si :</b> ${esc(c.check)}</p></div></details>`;
+    });
+    body.innerHTML = `<p class="muted" style="margin-top:0;max-width:680px">Les leçons ne suffisent pas : ces missions se font <b>dans Claude Code, sur votre ordinateur</b>. Chacune prend quelques minutes et construit un réflexe. Cochez-les au fur et à mesure.</p>
+      <div class="progress" style="margin:0 0 16px"><i style="width:${list.length ? n / list.length * 100 : 0}%"></i></div><div class="small muted" style="margin:-10px 0 14px">${n}/${list.length} défis réussis</div>${html}${lvl ? '</div>' : ''}`;
+    body.querySelectorAll('[data-d]').forEach((c) => {
+      c.onclick = (e) => e.stopPropagation();
+      c.onchange = () => { S.update('challenges', {}, (o) => Object.assign({}, o, { [c.dataset.d]: c.checked ? App.dateKey() : 0 })); challengeView(body); };
+    });
   }
 
   /* ---------------- Mémo ---------------- */

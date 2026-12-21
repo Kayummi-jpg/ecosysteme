@@ -13,10 +13,10 @@ window.ECO_CLAUDE = {
           <li><b>Claude Code</b>, un agent qui travaille directement dans vos dossiers : il lit, modifie et exécute du code ;</li>
           <li><b>l'API</b> (plateforme développeurs) pour intégrer Claude dans vos propres programmes.</li></ul>
           <p>La famille actuelle (Claude 5) comprend plusieurs modèles, du plus puissant au plus rapide :</p>
-          <ul><li><b>Opus 5.5</b> : raisonnement le plus poussé, modèle par défaut pour le code sur la plupart des offres ;</li>
-          <li><b>Sonnet 5.5</b> : très bon et moins cher, idéal pour le travail courant ;</li>
-          <li><b>Haiku 5.5</b> : rapide et économique, parfait pour des tâches simples ou des sous-agents ;</li>
-          <li><b>Fable 5.2</b> : un autre modèle de la famille, sélectionnable avec l'alias <code>fable</code>.</li></ul>
+          <ul><li><b>Opus 5.6</b> : le modèle recommandé pour la plupart des usages, notamment le code et le travail d'agent de longue durée ;</li>
+          <li><b>Sonnet 5.6</b> : l'équilibre entre vitesse et intelligence, idéal pour le travail courant ;</li>
+          <li><b>Haiku 5.5</b> : rapide et économique, parfait pour les gros volumes, les tâches simples ou les sous-agents ;</li>
+          <li><b>Fable 5.2</b> : pour le raisonnement le plus exigeant et les tâches d'agent très longues.</li></ul>
           <p>Règle pratique : commencez avec le modèle par défaut, descendez vers Sonnet ou Haiku quand la tâche est simple et répétitive, montez vers Opus quand Claude se trompe sur une tâche difficile.</p>`,
         points: ['claude.ai = discuter ; Claude Code = agent qui agit dans vos fichiers ; API = intégrer Claude dans un programme', 'Opus = le plus puissant, Sonnet = équilibre, Haiku = rapide et économique', 'Choisir le modèle selon la difficulté de la tâche, pas par habitude'],
         quiz: [
