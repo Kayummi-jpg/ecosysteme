@@ -1,6 +1,6 @@
 /* Module : Le saviez-vous ? — un fait étonnant par jour
    Données : data/facts-*.js → window.ECO_FACTS = [[catégorie, fait, précision, article Wikipédia source], …]
-   facts-1 à 4 : 403 faits rédigés pour l'app (relus, sans source jointe) ; facts-wiki-* : « Le saviez-vous ? » de Wikipédia.
+   facts-1 à 4 : 403 faits rédigés pour l'app, chacun vérifié avec la source jointe (sauf quelques-uns affichés « Sans source jointe ») ; facts-wiki-* : « Le saviez-vous ? » de Wikipédia.
    Le fait du jour dépend seulement de la date (identique sur tous les appareils, sans synchro).
    Stockage : fav (ids favoris), known ({id: 1 = je savais, 0 = je ne savais pas}) */
 (function () {
@@ -17,7 +17,8 @@
   const cat = (c) => CATS[c] || [c, 'var(--accent)'];
   const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
 
-  const wikiUrl = (t) => 'https://fr.wikipedia.org/wiki/' + encodeURIComponent(t.charAt(0).toUpperCase() + t.trim().slice(1).replace(/ /g, '_'));
+  const srcName = (t) => /^https?:/.test(t) ? t.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : t;
+  const wikiUrl = (t) => /^https?:/.test(t) ? t : 'https://fr.wikipedia.org/wiki/' + encodeURIComponent(t.charAt(0).toUpperCase() + t.trim().slice(1).replace(/ /g, '_'));
   const NK = new WeakMap(); // texte normalisé, calculé une seule fois par fait (recherche sur ~8 000 faits)
   const searchKey = (f) => { let k = NK.get(f); if (k == null) NK.set(f, (k = App.normalize(f[1] + ' ' + (f[3] || '')))); return k; };
   function factHtml(i, big) {
@@ -28,7 +29,7 @@
       <div class="fact-cat"><i class="dot" style="background:${color}"></i>${name}<span class="faint">· n° ${i + 1}</span></div>
       <p class="fact-text">${App.esc(f[1])}</p>
       ${f[2] ? `<p class="fact-more">${App.esc(f[2])}</p>` : ''}
-      <div class="row wrap small fact-src">${f[3] ? `<a href="${wikiUrl(f[3])}" target="_blank" rel="noopener">Source : ${App.esc(f[3])}</a>` : '<span class="faint">Sans source jointe</span>'}<span class="spacer"></span>${App.reportBtn('Anecdote', 'facts:' + (i + 1), f[1])}</div>
+      <div class="row wrap small fact-src">${f[3] ? `<a href="${App.esc(wikiUrl(f[3]))}" target="_blank" rel="noopener">Source : ${App.esc(srcName(f[3]))}</a>` : '<span class="faint">Sans source jointe</span>'}<span class="spacer"></span>${App.reportBtn('Anecdote', 'facts:' + (i + 1), f[1])}</div>
       ${big ? `<div class="row wrap fact-acts">
         <button class="btn sm ${S.get('known', {})[i] === 1 ? 'primary' : ''}" data-k="1">Je savais</button>
         <button class="btn sm ${S.get('known', {})[i] === 0 ? 'primary' : ''}" data-k="0">Je ne savais pas !</button>

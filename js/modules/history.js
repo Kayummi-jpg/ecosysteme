@@ -67,7 +67,7 @@
   }
   /** Question « en quelle année ? » tirée de la chronologie complète */
   function yearQuestion(e) {
-    const ys = new Set([e[0]]); for (const d of App.shuffle([4, 7, 11, 16, 23, -4, -7, -11, -16, -23])) { const y = e[0] + d; if (y >= 1799 && y <= 2000) ys.add(y); if (ys.size === 4) break; }
+    const ys = new Set([e[0]]); for (const d of App.shuffle([4, 7, 11, 16, 23, -4, -7, -11, -16, -23])) { const y = e[0] + d; if (y >= y0() && y <= y1()) ys.add(y); if (ys.size === 4) break; }
     const o = [...ys].sort((a, b) => a - b).map(String);
     return { kind: 'Chronologie', q: 'En quelle année ?<div class="h19-ev">' + App.esc(e[2]) + '</div>', o, a: o.indexOf(String(e[0])), why: (dm(e[1]) + ' ' + e[0]).trim() + ' · ' + e[3] };
   }

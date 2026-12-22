@@ -828,7 +828,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
 
 /* ---------- Fluidité et confort ---------- */
 /* Lignes hors de l'écran : non dessinées tant qu'on ne les atteint pas */
-.tk-row, .cal-list-day, .geo-place, .h19-ev-row { content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.tk-row, .cal-list-day, .geo-place { content-visibility: auto; contain-intrinsic-size: auto 52px; }
 button, a, summary, label, select, [data-id], [data-ev] { touch-action: manipulation; } /* pas d'attente du double toucher */
 .cal-block { touch-action: pan-y; }
 .modal { overscroll-behavior: contain; max-height: calc(100dvh - 32px); }
