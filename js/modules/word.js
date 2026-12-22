@@ -20,6 +20,7 @@
   const today = () => App.dayNumber();
   function recordToday() {
     const t = today();
+    if (!App.dataReady && t - WORD_OFFSET >= WORDS.length) return; // la suite de la liste n'est pas encore chargée
     if (!seenLog()[t]) S.update('seen', {}, (s) => { s[t] = WORDS[indexFor(t)].w; return s; });
   }
 
@@ -85,7 +86,7 @@
     const hist = history();
     const due = hist.filter((h) => { const c = cards()[h.word.w]; return !c || c.due <= Date.now(); }).length;
     el.innerHTML = `
-      <div class="page-head"><div><h1>Mot du jour</h1><div class="sub">Un mot anglais rare chaque jour · ${hist.length} mot(s) appris · ${WORDS.length} mots au total (≈ ${Math.floor(WORDS.length / 30.4)} mois sans répétition)</div></div></div>
+      <div class="page-head"><div><h1>Mot du jour</h1><div class="sub">Un mot anglais rare chaque jour · ${hist.length} mot(s) appris · ${WORDS.length} mots au total (≈ ${Math.floor(WORDS.length / 365)} ans sans répétition)</div></div></div>
       <div class="tabs">${[['today', 'Aujourd\'hui'], ['history', 'Historique'], ['quiz', 'Quiz' + (due ? ' (' + due + ')' : '')]].map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div id="w-body"></div>`;
     el.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; offset = 0; render(el, []); };
@@ -110,6 +111,7 @@
           <button class="btn" id="w-say">${App.icon('volume', 16)}Écouter</button>
           <button class="btn" id="w-say-ex">${App.icon('volume', 16)}Écouter l'exemple</button>
           <a class="btn ghost" href="${dictUrl(w)}" target="_blank" rel="noopener">${App.icon('search', 16)}Dictionnaire</a>
+          ${App.reportBtn('Mot du jour', 'word:' + w.w, w.w + ' = ' + w.fr + ' · ' + w.ex + ' / ' + w.exfr)}
           <span class="spacer"></span>
           <button class="btn primary" id="w-quiz">Faire le quiz</button>
         </div>
@@ -137,7 +139,7 @@
       }).join('') || '<tr><td colspan="4" class="empty">Aucun résultat</td></tr>';
       body.querySelectorAll('tr[data-w]').forEach((tr) => tr.onclick = () => {
         const w = WORDS.find((x) => x.w === tr.dataset.w);
-        App.modal(w.w, wordHtml(w) + `<div class="row" style="margin-top:16px"><button class="btn" id="m-say">${App.icon('volume', 16)}Écouter</button></div>`).el.querySelector('#m-say').onclick = () => App.speak(w.w, 'en-GB');
+        App.modal(w.w, wordHtml(w) + `<div class="row" style="margin-top:16px"><button class="btn" id="m-say">${App.icon('volume', 16)}Écouter</button><span class="spacer"></span>${App.reportBtn('Mot du jour', 'word:' + w.w, w.w + ' = ' + w.fr + ' · ' + w.ex + ' / ' + w.exfr)}</div>`).el.querySelector('#m-say').onclick = () => App.speak(w.w, 'en-GB');
       });
     };
     draw();
@@ -200,7 +202,7 @@
         const x = extra(q.w);
         body.querySelector('#q-fb').innerHTML = `<div class="feedback ${ok ? 'ok' : 'ko'}">${ok ? (near ? 'Presque — vérifiez l\'orthographe : ' + App.esc(q.answer) : 'Correct !') : 'Réponse : ' + App.esc(q.answer)}
           <div style="color:var(--text);font-weight:400;margin-top:6px"><b>${App.esc(q.w.w)}</b> ${x.ipa ? '<span class="word-ipa">' + App.esc(x.ipa) + '</span>' : ''} — ${App.esc(q.w.fr)}<br><span class="muted">${App.esc(q.w.ex)}</span></div></div>
-          <div class="row" style="margin-top:12px"><button class="btn" id="q-say">${App.icon('volume', 16)}</button><span class="spacer"></span><button class="btn primary" id="q-next">Continuer</button></div>`;
+          <div class="row" style="margin-top:12px"><button class="btn" id="q-say">${App.icon('volume', 16)}</button>${App.reportBtn('Mot du jour', 'word:' + q.w.w, q.w.w + ' = ' + q.w.fr + ' · ' + q.w.ex + ' / ' + q.w.exfr)}<span class="spacer"></span><button class="btn primary" id="q-next">Continuer</button></div>`;
         body.querySelector('#q-say').onclick = () => App.speak(q.w.w, 'en-GB');
         const nb = body.querySelector('#q-next'); nb.focus(); nb.onclick = () => { i++; next(); };
       };
@@ -260,7 +262,7 @@
     color: '#9a3f5a',
     order: 20,
     widgetSize: 'md',
-    init() { ensureStart(); recordToday(); },
+    init() { ensureStart(); recordToday(); App.onData(recordToday); },
     render,
     widget(el) {
       const w = wordFor(today());
@@ -269,7 +271,7 @@
     },
     widgetData() {
       const now = Date.now(); const cs = cards();
-      return { today: wordFor(today()), toReview: history().filter((h) => !cs[h.word.w] || cs[h.word.w].due <= now).length };
+      return { today: wordFor(today()), dues: history().map((h) => (cs[h.word.w] ? cs[h.word.w].due : 0)), toReview: history().filter((h) => !cs[h.word.w] || cs[h.word.w].due <= now).length };
     },
   });
   App.word = { wordFor, history };

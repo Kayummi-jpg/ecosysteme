@@ -24,6 +24,12 @@
     }
     return out;
   }
+  /** Vrais prix (data/prices.js) : une période de `days` jours placée selon la graine */
+  const REAL = { btc: 'Bitcoin', eth: 'Ethereum', eur: 'Euro / dollar' };
+  const isReal = (p) => !!(REAL[p.regime] && window.ECO_PRICES);
+  function realWindow(p) { const d = ECO_PRICES[p.regime]; const n = d.px.length; const len = Math.min(Math.round(p.days * (p.regime === 'eur' ? 256 / 365 : 1)), n); const back = Math.min(n - len, Math.floor((p.seed % 1000) / 1000 * (n - len))); const a = n - len - back; return [a, a + len, d]; }
+  function prices(p) { if (!isReal(p)) return genPrices(p.regime === 'range' ? p : Object.assign({}, p, { regime: 'gbm' })); const [a, b, d] = realWindow(p); return d.px.slice(a, b); }
+  function realDates(p) { const [a, b, d] = realWindow(p); const t0 = Date.parse(d.from), t1 = Date.parse(d.to), n = d.px.length - 1; const f = (i) => new Date(t0 + (t1 - t0) * i / n).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }); return f(a) + ' → ' + f(b - 1); }
   function sma(a, n) { const o = new Array(a.length).fill(null); let s = 0; for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; if (i >= n - 1) o[i] = s / n; } return o; }
   function rsi(a, n) {
     const o = new Array(a.length).fill(null); let g = 0, l = 0;
@@ -52,8 +58,9 @@
       eqs.push(eq); bhs.push(bh); rets.push(r); bhRets.push(ret);
     }
     if (inPos && eq > entryEq) wins++;
-    const years = (to - from) / 365;
-    const sharpe = (rs) => { const m = rs.reduce((a, b) => a + b, 0) / rs.length; const v = rs.reduce((a, b) => a + (b - m) ** 2, 0) / rs.length; return v > 0 ? m / Math.sqrt(v) * Math.sqrt(365) : 0; };
+    const DY = p.regime === 'eur' ? 256 : 365; // jours cotés par an
+    const years = (to - from) / DY;
+    const sharpe = (rs) => { const m = rs.reduce((a, b) => a + b, 0) / rs.length; const v = rs.reduce((a, b) => a + (b - m) ** 2, 0) / rs.length; return v > 0 ? m / Math.sqrt(v) * Math.sqrt(DY) : 0; };
     return {
       eqs, bhs, sig: sig.slice(from, to), marks,
       s: { tot: eq - 1, cagr: Math.pow(eq, 1 / years) - 1, dd, sharpe: sharpe(rets), trades, win: trades ? wins / trades : 0, expo: exposure / (to - from - 1) },
@@ -89,16 +96,16 @@
   let sim = null, optLog = null;
   function simulator(main) {
     if (!sim) sim = Object.assign({}, DEF, S.get('sim', {}));
-    const p = sim; const px = genPrices(p); const res = backtest(px, p);
+    const p = sim; const px = prices(p); const res = backtest(px, p);
     const row = (l, a, b, good) => `<tr><th>${l}</th><td class="${good == null ? '' : good ? 'pos' : 'neg'}">${a}</td><td>${b}</td></tr>`;
     main.innerHTML = `<div class="tr-sim">
       <div class="card tr-ctrl">
-        <div class="card-title">${App.icon('chart', 14)}Marché simulé</div>
-        <div class="seg" id="ts-reg">${[['gbm', 'Aléatoire'], ['range', 'En range']].map(([k, l]) => `<button data-v="${k}" class="${p.regime === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-        <label class="tr-sl">Tendance annuelle <b>${fmtP(p.drift, 0)}</b><input type="range" min="-0.6" max="1" step="0.05" value="${p.drift}" data-k="drift"></label>
-        <label class="tr-sl">Volatilité annuelle <b>${Math.round(p.vol * 100)} %</b><input type="range" min="0.1" max="1.2" step="0.05" value="${p.vol}" data-k="vol"></label>
+        <div class="card-title">${App.icon('chart', 14)}Marché</div>
+        <div class="seg" id="ts-reg" style="flex-wrap:wrap">${[['gbm', 'Aléatoire'], ['range', 'En range']].concat(window.ECO_PRICES ? Object.entries(REAL) : []).map(([k, l]) => `<button data-v="${k}" class="${p.regime === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        ${isReal(p) ? `<div class="small muted" style="margin:8px 0">Vrais prix quotidiens, ${realDates(p)}.</div>` : `<label class="tr-sl">Tendance annuelle <b>${fmtP(p.drift, 0)}</b><input type="range" min="-0.6" max="1" step="0.05" value="${p.drift}" data-k="drift"></label>
+        <label class="tr-sl">Volatilité annuelle <b>${Math.round(p.vol * 100)} %</b><input type="range" min="0.1" max="1.2" step="0.05" value="${p.vol}" data-k="vol"></label>`}
         <label class="tr-sl">Durée <b>${Math.round(p.days / 365 * 10) / 10} ans</b><input type="range" min="365" max="2920" step="365" value="${p.days}" data-k="days"></label>
-        <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm" id="ts-new">${App.icon('repeat', 14)}Nouvelles données</button><span class="small faint">graine ${p.seed}</span></div>
+        <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm" id="ts-new">${App.icon('repeat', 14)}${isReal(p) ? 'Autre période' : 'Nouvelles données'}</button><span class="small faint">${isReal(p) ? '' : 'graine ' + p.seed}</span></div>
         <div class="card-title" style="margin-top:16px">${App.icon('target', 14)}Stratégie</div>
         <div class="seg" id="ts-strat">${[['sma', 'Croisement SMA'], ['rsi', 'RSI (rebond)']].map(([k, l]) => `<button data-v="${k}" class="${p.strat === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         ${p.strat === 'sma'
@@ -121,7 +128,7 @@
         </table>
         <p class="small muted" style="margin:10px 0 0">Coût d'un aller-retour : ${fmtN(2 * (p.fee + p.slip))} % · coûts totaux ≈ ${fmtN(res.s.trades * 2 * (p.fee + p.slip), 1)} % du capital.</p></div>
         ${optLog ? `<div class="card tr-opt"><div class="card-title">${App.icon('brain', 14)}Expérience de surapprentissage</div>${optLog}</div>` : ''}
-        <div class="tr-note small">Ces prix sont <b>générés au hasard</b> : aucune stratégie ne peut y avoir de véritable avantage. Les écarts que vous voyez avec le buy and hold relèvent de la chance… exactement comme beaucoup de backtests « impressionnants » sur de vraies données.</div>
+        ${isReal(p) ? '<div class="tr-note small">Ces prix sont <b>réels</b>, mais ce sont ceux du passé : une stratégie qui a gagné sur une période peut perdre sur la suivante. Touchez « Autre période » et comparez avant d\'en croire une seule.<br><span class="faint">Bitcoin et Ethereum : Coin Metrics (CC BY-NC 4.0). Euro / dollar : Banque centrale européenne.</span></div>' : `<div class="tr-note small">Ces prix sont <b>générés au hasard</b> : aucune stratégie ne peut y avoir de véritable avantage. Les écarts que vous voyez avec le buy and hold relèvent de la chance… exactement comme beaucoup de backtests « impressionnants » sur de vraies données.</div>`}
       </div></div>`;
     const save = () => { S.set('sim', sim); simulator(main); };
     main.querySelectorAll('input[type=range]').forEach((inp) => {
@@ -131,9 +138,9 @@
     main.querySelector('#ts-reg').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) { sim.regime = b.dataset.v; save(); } };
     main.querySelector('#ts-strat').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) { sim.strat = b.dataset.v; optLog = null; save(); } };
     main.querySelector('#ts-new').onclick = () => {
-      const before = optLog && optLog.includes('data-opt') ? backtest(genPrices(sim), sim).s : null;
+      const before = optLog && optLog.includes('data-opt') ? backtest(prices(sim), sim).s : null;
       sim.seed = Math.floor(Math.random() * 1e6);
-      if (before) { const after = backtest(genPrices(sim), sim).s; optLog = `<p class="small" style="margin:0">Mêmes réglages, nouvelles données :</p><table class="tr-res"><tr><th></th><th>Données optimisées</th><th>Nouvelles données</th></tr><tr><th>Sharpe</th><td>${fmtN(before.sharpe)}</td><td class="${after.sharpe < before.sharpe ? 'neg' : 'pos'}">${fmtN(after.sharpe)}</td></tr><tr><th>Rendement annualisé</th><td>${fmtP(before.cagr)}</td><td class="${after.cagr < before.cagr ? 'neg' : 'pos'}">${fmtP(after.cagr)}</td></tr></table><p class="small muted" style="margin:8px 0 0">La performance « optimisée » ne se retrouve en général pas sur des données nouvelles : c'est le surapprentissage.</p>`; }
+      if (before) { const after = backtest(prices(sim), sim).s; optLog = `<p class="small" style="margin:0">Mêmes réglages, nouvelles données :</p><table class="tr-res"><tr><th></th><th>Données optimisées</th><th>Nouvelles données</th></tr><tr><th>Sharpe</th><td>${fmtN(before.sharpe)}</td><td class="${after.sharpe < before.sharpe ? 'neg' : 'pos'}">${fmtN(after.sharpe)}</td></tr><tr><th>Rendement annualisé</th><td>${fmtP(before.cagr)}</td><td class="${after.cagr < before.cagr ? 'neg' : 'pos'}">${fmtP(after.cagr)}</td></tr></table><p class="small muted" style="margin:8px 0 0">La performance « optimisée » ne se retrouve en général pas sur des données nouvelles : c'est le surapprentissage.</p>`; }
       else optLog = null;
       save();
     };
@@ -211,7 +218,7 @@
         if (answered) return; answered = true; const good = +b.dataset.k === qq.a; if (good) ok++;
         b.classList.add(good ? 'right' : 'wrong'); el.querySelector(`.quiz-opt[data-k="${qq.a}"]`).classList.add('right'); el.querySelectorAll('.quiz-opt').forEach((x) => x.disabled = true);
         if (opts.srs && typeof queue[i] === 'string') { const id = queue[i]; const c = cards()[id] || FSRS.newCard(id); S.update('cards', {}, (cs) => Object.assign({}, cs, { [id]: FSRS.review(c, good ? 3 : 1, Date.now(), 0.9) })); if (!good) queue.splice(Math.min(queue.length, i + 4), 0, id); }
-        el.querySelector('#tq-fb').innerHTML = `<div class="geo-fb ${good ? 'ok' : 'ko'}">${good ? 'Exact !' : 'Raté.'}<div class="small" style="font-weight:400;margin-top:4px;color:var(--text)">${App.esc(qq.why || '')}</div><button class="btn primary sm" id="tq-next" style="margin-top:10px">Continuer</button></div>`;
+        el.querySelector('#tq-fb').innerHTML = `<div class="geo-fb ${good ? 'ok' : 'ko'}">${good ? 'Exact !' : 'Raté.'}<div class="small" style="font-weight:400;margin-top:4px;color:var(--text)">${App.esc(qq.why || '')}</div><button class="btn primary sm" id="tq-next" style="margin-top:10px">Continuer</button> ${App.reportBtn('Trading', typeof queue[i] === 'string' ? queue[i] : 'quiz:' + qq.kind, String(qq.q).replace(/<[^>]+>/g, ' ') + ' → ' + qq.o[qq.a] + ' · ' + (qq.why || ''))}</div>`;
         const n = el.querySelector('#tq-next'); n.onclick = () => { i++; show(); }; n.focus();
       });
     };
@@ -242,9 +249,9 @@
     } else if (tab === 'sim') simulator(main);
     else if (tab === 'tools') tools(main);
     else if (tab === 'gloss') {
-      const inGl = T().glossary.some((g, i) => cs['tr:g:' + i]);
+      const inGl = T().glossary.every((g, i) => cs['tr:g:' + i]);
       main.innerHTML = `<div class="row wrap" style="gap:8px;margin-bottom:12px"><input type="text" id="tg-q" placeholder="Rechercher un terme…" value="${App.esc(gq)}" style="flex:1;min-width:200px">${inGl ? '<span class="small faint">Glossaire dans vos révisions</span>' : `<button class="btn" id="tg-add">${App.icon('plus', 14)}Ajouter aux révisions</button>`}</div><div id="tg-list" class="tr-gloss"></div>`;
-      const draw = () => { const q = App.normalize(gq); main.querySelector('#tg-list').innerHTML = T().glossary.filter((g) => !q || App.normalize(g[0] + ' ' + g[1]).includes(q)).map((g) => `<div class="tr-gl"><b>${App.esc(g[0])}</b><span>${App.esc(g[1])}</span></div>`).join('') || '<div class="empty">Aucun terme.</div>'; };
+      const draw = () => { const q = App.normalize(gq); main.querySelector('#tg-list').innerHTML = T().glossary.filter((g) => !q || App.normalize(g[0] + ' ' + g[1]).includes(q)).map((g) => `<div class="tr-gl"><b>${App.esc(g[0])}</b><span>${App.esc(g[1])} ${App.reportBtn('Glossaire trading', g[0], g[0] + ' : ' + g[1])}</span></div>`).join('') || '<div class="empty">Aucun terme.</div>'; };
       main.querySelector('#tg-q').oninput = (e) => { gq = e.target.value; draw(); };
       const add = main.querySelector('#tg-add'); if (add) add.onclick = () => { addCards(T().glossary.map((g, i) => 'tr:g:' + i)); App.toast(T().glossary.length + ' termes ajoutés aux révisions'); rerender(); };
       draw();
@@ -273,6 +280,7 @@
       <article class="card h19-read tr-read" style="--rc:#1f6f78"><div class="small faint">${App.esc(c.part)} · ${c.min} min</div><h2>${App.esc(c.title)}</h2>${c.body}
         <div class="h19-keys"><div class="card-title">${App.icon('target', 14)}À retenir</div><ul>${c.keys.map((k) => `<li>${App.esc(k)}</li>`).join('')}</ul></div>
         <div class="row wrap" style="gap:8px;margin-top:20px"><button class="btn ${isRead ? '' : 'primary'}" id="t-read">${App.icon('check', 16)}${isRead ? 'Lu — dans vos révisions' : 'J\'ai lu ce chapitre'}</button><button class="btn" id="t-quiz">${App.icon('target', 16)}Quiz</button><span class="spacer"></span>${idx < T().chapters.length - 1 ? `<button class="btn ghost" id="t-next">Suivant ${App.icon('right', 14)}</button>` : ''}</div>
+        <div style="margin-top:10px">${App.reportBtn('Cours trading', 'trading:' + c.id, c.title)}</div>
       </article>`;
     main.querySelector('#t-back').onclick = () => { openChap = null; rerender(); };
     main.querySelector('#t-read').onclick = () => { markRead(c.id); App.toast('Chapitre ajouté aux révisions'); rerender(); };
@@ -287,6 +295,6 @@
       const rd = read(); const nxt = T().chapters.find((c) => !rd[c.id]); const road = S.get('road', {}); const step = T().roadmap.find((r) => !road[r[0]]);
       el.innerHTML = `<div class="small muted">${nxt ? 'Prochain chapitre' : 'Parcours terminé'}</div><div style="font-family:var(--font-display);font-size:18px;font-weight:600;margin:2px 0 8px">${App.esc(nxt ? nxt.title : 'Bravo !')}</div>${step ? `<div class="small"><span class="faint">Étape :</span> ${App.esc(step[2])}</div>` : ''}`;
     },
-    widgetData() { return { read: Object.keys(read()).length, total: T().chapters.length }; },
+    widgetData() { return { dues: Object.values(cards()).map((c) => c.due), due: Object.values(cards()).filter((c) => c.due <= Date.now()).length, read: Object.keys(read()).length, total: T().chapters.length }; },
   });
 })();

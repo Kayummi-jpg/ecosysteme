@@ -3,7 +3,7 @@
    version (utile quand vous ajoutez un module) ; hors-ligne, la copie en
    cache prend le relais. Tout fichier chargé une fois est mis en cache
    automatiquement — rien à déclarer ici quand vous ajoutez un module. */
-const VERSION = 'eco-v6';
+const VERSION = 'eco-v7';
 const EXTERNAL = ['flagcdn.com', 'cdn.jsdelivr.net'];
 const SHELL = ['./', './index.html', './css/style.css', './js/core.js', './js/sync.js','./manifest.webmanifest', './icons/icon.svg'];
 
@@ -28,6 +28,17 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.origin !== location.origin) return;
+  // Grosses données : copie locale tout de suite, mise à jour en arrière-plan (prête au lancement suivant)
+  if (url.pathname.includes('/data/')) {
+    e.respondWith(caches.open(VERSION).then(async (cache) => {
+      const hit = await cache.match(req, { ignoreSearch: true });
+      const net = fetch(req).then((res) => { if (res && res.ok) cache.put(req, res.clone()); return res; });
+      if (!hit) return net;
+      e.waitUntil(net.catch(() => {}));
+      return hit;
+    }));
+    return;
+  }
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     try {

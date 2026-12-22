@@ -19,7 +19,24 @@
     capname: { n: 'Capitale → pays', short: 'Capitale inverse', icon: 'repeat' },
     shape: { n: 'Forme → pays', short: 'Formes', icon: 'layers' },
     map: { n: 'Carte → pays', short: 'Localiser', icon: 'globe' },
+    money: { n: 'Pays → monnaie', short: 'Monnaies', icon: 'cards' },
+    lang: { n: 'Pays → langue officielle', short: 'Langues', icon: 'text' },
+    border: { n: 'Pays voisins', short: 'Voisins', icon: 'layers' },
+    pop: { n: 'Pays le plus peuplé', short: 'Population', icon: 'chart' },
   };
+  /* Lieux (data/geo-data.js) : fleuves, montagnes, villes… Une carte par lieu : geo:pl:<type>:<nom> */
+  const PT = {
+    riv: ['Fleuves et rivières', 'Quel pays ce cours d\'eau traverse-t-il ?', (v) => nf(v) + ' km de long'],
+    mon: ['Montagnes et volcans', 'Dans quel pays se trouve ce sommet ?', (v) => nf(v) + ' m d\'altitude'],
+    lac: ['Lacs', 'Quel pays borde ce lac ?', (v) => nf(v) + ' km²'],
+    isl: ['Îles', 'À quel pays appartient cette île ?', (v) => nf(v) + ' km²'],
+    vil: ['Grandes villes', 'Dans quel pays se trouve cette ville ?', (v) => nf(v) + ' habitants'],
+    une: ['Patrimoine mondial', 'Dans quel pays se trouve ce site ?', () => 'inscrit au patrimoine mondial de l\'UNESCO'],
+  };
+  const nf = (n) => Number(n).toLocaleString('fr-FR');
+  const G = () => window.ECO_GEO || { info: {}, places: [] };
+  const inf = (iso) => G().info[iso];
+  const placeId = (p) => 'geo:pl:' + p[0] + ':' + p[1];
   const VIEW = { // fenêtres de carte par continent [lonMin, lonMax, latMax, latMin]
     'Europe': [-25, 45, 71, 34], 'Afrique': [-20, 55, 38, -36], 'Asie': [25, 150, 56, -12],
     'Amérique du Nord': [-170, -52, 74, 6], 'Amérique du Sud': [-85, -32, 14, -57], 'Océanie': [110, 210, 4, -50],
@@ -114,6 +131,13 @@
   /* ================= Questions ================= */
   const pool = (conts) => C().filter((c) => conts.includes(c[4]));
   function distractors(c, n, mode) {
+    const I = G().info;
+    if (mode === 'money' || mode === 'lang') { // réponses toutes différentes, et aucune partie commune avec la bonne
+      const k = mode === 'money' ? 2 : 3; const seen = [I[c[0]][k]]; const share = (a, b) => a.split(', ').some((x) => b.split(', ').includes(x));
+      return App.shuffle(C()).sort((a, b) => (a[4] === c[4] ? 0 : 1) - (b[4] === c[4] ? 0 : 1)).filter((x) => { const v = I[x[0]] && I[x[0]][k]; if (!v || seen.some((s) => share(s, v))) return false; seen.push(v); return true; }).slice(0, n);
+    }
+    if (mode === 'border') return App.shuffle(C().filter((x) => x !== c && !I[c[0]][4].includes(x[0]))).sort((a, b) => (a[4] === c[4] ? 0 : 1) - (b[4] === c[4] ? 0 : 1)).slice(0, n);
+    if (mode === 'pop') return App.shuffle(C().filter((x) => x !== c && I[x[0]] && I[x[0]][0] < I[c[0]][0] * 0.75)).sort((a, b) => (a[4] === c[4] ? 0 : 1) - (b[4] === c[4] ? 0 : 1)).slice(0, n);
     const same = C().filter((x) => x !== c && x[4] === c[4] && (mode !== 'shape' && mode !== 'map' || !atlas || atlas.polys[x[0]]));
     const other = C().filter((x) => x !== c && x[4] !== c[4]);
     const pick = App.shuffle(same).slice(0, n);
@@ -131,14 +155,23 @@
   /* ================= Session ================= */
   function buildQueue(opts) {
     const now = Date.now(); const cs = cards(); const p = prefs();
+    if (opts.places) {
+      const all = G().places.filter((q) => opts.places.includes(q[0]) && q[2].some((i) => { const c = byIso(i); return c && opts.conts.includes(c[4]); })).map((q) => ({ c: byIso(q[2].find((i) => { const c = byIso(i); return c && opts.conts.includes(c[4]); })), m: 'place', pl: q, id: placeId(q) }));
+      const due = all.filter((q) => cs[q.id] && cs[q.id].due <= now).sort((a, b) => FSRS.currentR(cs[a.id], now) - FSRS.currentR(cs[b.id], now));
+      // les plus importants d'abord (les listes sont triées par taille), un peu mélangés entre types
+      const by = {}; all.filter((q) => !cs[q.id]).forEach((q) => (by[q.pl[0]] = by[q.pl[0]] || []).push(q));
+      const fresh = []; while (fresh.length < p.newPer && Object.values(by).some((l) => l.length)) App.shuffle(Object.values(by)).forEach((l) => { if (l.length && fresh.length < p.newPer) fresh.push(l.splice(Math.floor(Math.random() * Math.min(12, l.length)), 1)[0]); });
+      return App.shuffle(due.slice(0, 40).concat(fresh));
+    }
     const modes = opts.modes, list = pool(opts.conts);
-    const all = []; list.forEach((c) => modes.forEach((m) => { if ((m === 'shape' || m === 'map') && !c[1] && c[0] !== 'xk') return; if ((m === 'shape' || m === 'map') && atlas && !atlas.polys[c[0]]) return; all.push({ c, m, id: 'geo:' + m + ':' + c[0] }); }));
+    const all = []; list.forEach((c) => modes.forEach((m) => { if ((m === 'shape' || m === 'map') && !c[1] && c[0] !== 'xk') return; if ((m === 'shape' || m === 'map') && atlas && !atlas.polys[c[0]]) return; const x = inf(c[0]); if (/^(money|lang|border|pop)$/.test(m) && (!x || (m === 'money' && !x[2]) || (m === 'lang' && !x[3]) || (m === 'border' && !x[4].length) || (m === 'pop' && x[0] < 3e6))) return; all.push({ c, m, id: 'geo:' + m + ':' + c[0] }); }));
     if (opts.kind === 'free' || opts.kind === 'timed') return App.shuffle(all).slice(0, opts.kind === 'timed' ? 80 : opts.n || 20);
     const due = all.filter((q) => cs[q.id] && cs[q.id].due <= now).sort((a, b) => FSRS.currentR(cs[a.id], now) - FSRS.currentR(cs[b.id], now));
     const fresh = App.shuffle(all.filter((q) => !cs[q.id])).slice(0, opts.newN != null ? opts.newN : p.newPer);
     return App.shuffle(due.slice(0, 40).concat(fresh));
   }
 
+  const infoLine = (c, m) => { const x = inf(c[0]); if (!x) return ''; return `<div class="small">${m === 'border' ? 'Voisins : ' + (x[4].map(byIso).filter(Boolean).map((y) => App.esc(y[2])).join(', ') || 'aucun') : m === 'lang' ? 'Langues : ' + App.esc(x[3]) : m === 'money' ? 'Monnaie : ' + App.esc(x[2]) : nf(x[0]) + ' habitants'}</div>`; };
   function runSession(el, opts, onEnd) {
     if (!atlas && opts.modes.some((m) => m === 'shape' || m === 'map')) {
       el.innerHTML = '<div class="card empty">Chargement de la carte du monde…</div>';
@@ -186,10 +219,15 @@
       else if (q.m === 'capital') { prompt = `<div class="small muted">Quelle est la capitale de</div><div class="geo-ask">${App.esc(c[2])} ?</div>`; if (!typed) answers = opt4().map((x) => App.esc(capMain(x))); }
       else if (q.m === 'capname') { prompt = `<div class="small muted">De quel pays est-ce la capitale ?</div><div class="geo-ask">${App.esc(capMain(c))}</div>`; answers = opt4().map((x) => App.esc(x[2])); }
       else if (q.m === 'shape') { prompt = `<div class="geo-shape-box">${shapeSvg(c[0])}</div>`; answers = opt4().map((x) => App.esc(x[2])); }
+      else if (q.m === 'money') { prompt = `<div class="small muted">Quelle est la monnaie de</div><div class="geo-ask">${App.esc(c[2])} ?</div>`; answers = opt4().map((x) => App.esc(inf(x[0])[2])); }
+      else if (q.m === 'lang') { prompt = `<div class="small muted">Langue(s) officielle(s) de</div><div class="geo-ask">${App.esc(c[2])} ?</div>`; answers = opt4().map((x) => App.esc(inf(x[0])[3])); }
+      else if (q.m === 'border') { const good = byIso(App.shuffle(inf(c[0])[4].filter(byIso))[0]); const arr = App.shuffle([good].concat(distractors(c, 3, 'border'))); correctIdx = arr.indexOf(good); prompt = `<div class="small muted">Quel pays a une frontière terrestre avec</div><div class="geo-ask">${App.esc(c[2])} ?</div>`; answers = arr.map((x) => App.esc(x[2])); }
+      else if (q.m === 'pop') { prompt = '<div class="geo-ask">Lequel est le plus peuplé ?</div>'; answers = opt4().map((x) => App.esc(x[2])); }
+      else if (q.m === 'place') { const near = new Set(q.pl[2]); q.pl[2].forEach((i) => (inf(i) ? inf(i)[4] : []).forEach((x) => near.add(x))); const ds = App.shuffle(C().filter((x) => !near.has(x[0]))).sort((a, b) => (a[4] === c[4] ? 0 : 1) - (b[4] === c[4] ? 0 : 1)).slice(0, 3); const arr = App.shuffle([c].concat(ds)); correctIdx = arr.indexOf(c); prompt = `<div class="small muted">${PT[q.pl[0]][1]}</div><div class="geo-ask">${App.esc(q.pl[1].charAt(0).toUpperCase() + q.pl[1].slice(1))}</div>`; answers = arr.map((x) => App.esc(x[2])); }
       else { prompt = `<div class="geo-map-box">${mapSvg(c[0], c[4])}</div>`; answers = opt4().map((x) => App.esc(x[2])); }
       const prog = timed ? `<span class="geo-timer" id="gq-t">60</span>` : `<span class="small faint">${Math.min(i + 1, queue.length)} / ${queue.length}</span>`;
       el.innerHTML = `<div class="geo-top"><button class="icon-btn" id="gq-x" aria-label="Quitter">${App.icon('x')}</button><div class="progress" style="flex:1"><i style="width:${timed ? 100 : (i / Math.max(queue.length, 1)) * 100}%" id="gq-bar"></i></div>${prog}<span class="small" style="min-width:40px;text-align:right">${streak ? App.icon('flame', 13) + streak : ''}</span></div>
-        <div class="card geo-q"><div class="small faint geo-mode">${MODES[q.m].n} · ${c[4]}</div><div class="geo-prompt">${prompt}</div>
+        <div class="card geo-q"><div class="small faint geo-mode">${q.m === 'place' ? PT[q.pl[0]][0] : MODES[q.m].n} · ${c[4]}</div><div class="geo-prompt">${prompt}</div>
         ${typed ? `<div class="geo-type"><input type="text" id="gq-in" placeholder="Tapez la capitale…" autocomplete="off" autocapitalize="off"><button class="btn primary" id="gq-ok">Valider</button></div><button class="btn sm ghost" id="gq-idk" style="margin-top:8px">Je ne sais pas</button>`
           : `<div class="geo-opts ${q.m === 'flagpick' ? 'flags' : ''}">${answers.map((a, k) => `<button class="quiz-opt" data-k="${k}"><span class="kbd">${k + 1}</span>${a}</button>`).join('')}</div>`}
         <div id="gq-fb"></div></div>`;
@@ -198,7 +236,7 @@
         answered = true; done++; if (good) { ok++; streak++; best = Math.max(best, streak); } else streak = 0;
         const ms = Date.now() - t0;
         grade(q, good ? (ms < 4000 && note !== 'close' ? 3 : 2) : 1);
-        const extra = `<div class="geo-fb-row"><img class="geo-flag sm" src="${flagUrl(c[0])}" alt=""><div><b>${App.esc(c[2])}</b> · capitale : ${App.esc(capMain(c))}${c[5] ? `<div class="small muted">${App.esc(c[5])}</div>` : ''}</div></div>`;
+        const extra = `<div class="geo-fb-row"><img class="geo-flag sm" src="${flagUrl(c[0])}" alt=""><div><b>${App.esc(c[2])}</b> · capitale : ${App.esc(capMain(c))}${q.pl ? `<div class="small">${App.esc(q.pl[1])} : ${PT[q.pl[0]][2](q.pl[3])}${q.pl[2].length > 1 ? ' · ' + q.pl[2].map(byIso).filter(Boolean).map((x) => App.esc(x[2])).join(', ') : ''}</div>` : infoLine(c, q.m)}${c[5] && !q.pl ? `<div class="small muted">${App.esc(c[5])}</div>` : ''}</div></div>${App.reportBtn('Géographie', q.id, q.pl ? q.pl[1] + ' : ' + q.pl[2].join(', ') : c[2] + ' (' + MODES[q.m].n + ')' + (inf(c[0]) ? ' · ' + inf(c[0]).slice(0, 5).join(' | ') : ''))}`;
         const fb = el.querySelector('#gq-fb');
         fb.innerHTML = `<div class="geo-fb ${good ? 'ok' : 'ko'}">${good ? (note === 'close' ? 'Presque : attention à l\'orthographe.' : 'Exact !') : 'Raté.'}${extra}${timed ? '' : `<button class="btn primary sm" id="gq-next" style="margin-top:10px">Continuer <span class="kbd">Entrée</span></button>`}</div>`;
         if (timed) setTimeout(() => { i++; show(); }, good ? 450 : 1300);
@@ -244,8 +282,8 @@
     const p = prefs(); const cs = cards(); const now = Date.now();
     const due = Object.values(cs).filter((c) => c.due <= now).length;
     el.innerHTML = `
-      <div class="page-head"><div><h1>Géographie</h1><div class="sub">${C().length} pays · drapeaux, formes, capitales et cartes${due ? ' · <b>' + due + ' à réviser</b>' : ''}</div></div></div>
-      <div class="tabs" id="geo-tabs">${[['play', 'Jouer'], ['atlas', 'Atlas'], ['progress', 'Progression']].map(([a, b]) => `<button data-t="${a}" class="${a === tab ? 'on' : ''}">${b}</button>`).join('')}</div>
+      <div class="page-head"><div><h1>Géographie</h1><div class="sub">${C().length} pays · drapeaux, capitales, cartes, monnaies, langues${G().places.length ? ' et ' + nf(G().places.length) + ' lieux' : ''}${due ? ' · <b>' + due + ' à réviser</b>' : ''}</div></div></div>
+      <div class="tabs" id="geo-tabs">${[['play', 'Pays'], ['places', 'Lieux'], ['atlas', 'Atlas'], ['progress', 'Progression']].map(([a, b]) => `<button data-t="${a}" class="${a === tab ? 'on' : ''}">${b}</button>`).join('')}</div>
       <div id="geo-main"></div>`;
     const rerender = () => render(el);
     el.querySelector('#geo-tabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; rerender(); } };
@@ -270,6 +308,16 @@
       main.querySelector('#geo-srs').onclick = () => go('srs');
       main.querySelector('#geo-timed').onclick = () => go('timed');
       main.querySelector('#geo-free').onclick = () => go('free');
+    } else if (tab === 'places') {
+      const sel = (S.get('ptypes', null) || Object.keys(PT)); const pc = G().places;
+      const dueP = pc.filter((q) => cs[placeId(q)] && cs[placeId(q)].due <= now).length;
+      main.innerHTML = `<div class="card plan-card"><div class="row wrap" style="gap:14px"><div style="flex:1;min-width:220px"><h3 style="margin-bottom:4px">Où est-ce ?</h3><div class="small muted">${dueP} lieu(x) à revoir + ${p.newPer} nouveau(x), des plus grands aux moins connus. Continents : ceux choisis dans « Pays ».</div></div><button class="btn primary" id="gp-go">${App.icon('play', 16)}Commencer</button></div></div>
+        <div class="card" style="margin-top:14px"><div class="card-title">Types de lieux</div><div class="row wrap" id="gp-t" style="gap:6px">${Object.entries(PT).map(([k, v]) => { const l = pc.filter((q) => q[0] === k); return `<button class="chip geo-chip ${sel.includes(k) ? 'on' : ''}" data-p="${k}">${v[0]} <span class="faint">${l.filter((q) => cs[placeId(q)]).length}/${l.length}</span></button>`; }).join('')}</div></div>
+        <div class="card" style="margin-top:14px"><input type="search" id="gp-q" placeholder="Chercher un lieu…"><div id="gp-l" style="margin-top:10px"></div></div>`;
+      main.querySelector('#gp-t').onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; const s = new Set(sel); s.has(b.dataset.p) ? s.delete(b.dataset.p) : s.add(b.dataset.p); if (s.size) { S.set('ptypes', [...s]); rerender(); } };
+      main.querySelector('#gp-go').onclick = () => { main.innerHTML = '<div id="geo-sess"></div>'; runSession(main.querySelector('#geo-sess'), { kind: 'srs', modes: [], places: sel, conts: p.conts }, rerender); };
+      const draw = () => { const qn = App.normalize(main.querySelector('#gp-q').value); const l = pc.filter((q) => sel.includes(q[0]) && (!qn || App.normalize(q[1] + ' ' + q[2].map((i) => (byIso(i) || [])[2]).join(' ')).includes(qn))); main.querySelector('#gp-l').innerHTML = l.slice(0, 60).map((q) => `<div class="geo-place"><b>${App.esc(q[1])}</b><span class="small muted">${q[2].map(byIso).filter(Boolean).map((x) => App.esc(x[2])).join(', ')}${q[0] === 'une' ? '' : ' · ' + PT[q[0]][2](q[3])}</span></div>`).join('') + (l.length > 60 ? `<p class="small faint">… et ${l.length - 60} autres : précisez la recherche.</p>` : l.length ? '' : '<div class="empty">Aucun lieu.</div>'); };
+      main.querySelector('#gp-q').oninput = draw; draw();
     } else if (tab === 'atlas') {
       main.innerHTML = `<div class="row wrap" style="gap:8px;margin-bottom:12px"><div class="seg" id="ga-c" style="flex-wrap:wrap">${CONTS.map((k) => `<button data-c="${k}" class="${k === atlasCont ? 'on' : ''}">${k}</button>`).join('')}</div>
         <input type="search" id="ga-q" placeholder="Chercher un pays ou une capitale…" value="${App.esc(atlasQ)}" style="flex:1;min-width:180px"></div><div id="ga-list" class="geo-atlas"></div>`;
@@ -290,8 +338,15 @@
         <p class="small muted" style="margin:10px 0 0">« Maîtrisé » = carte stable depuis au moins 7 jours et probabilité de rappel actuelle &gt; 85 %.</p></div>`;
     }
   }
+  function ficheHtml(c) {
+    const x = inf(c[0]); if (!x) return '';
+    const pl = (t) => G().places.filter((q) => q[0] === t && q[2].includes(c[0])).slice(0, 6).map((q) => App.esc(q[1])).join(', ');
+    const rows = [['Population', nf(x[0]) + ' habitants'], ['Superficie', nf(x[1]) + ' km²'], ['Densité', nf(Math.round(x[0] / x[1])) + ' hab./km²'], ['Langue(s) officielle(s)', App.esc(x[3])], ['Monnaie', App.esc(x[2])], ['Voisins', x[4].map(byIso).filter(Boolean).map((y) => App.esc(y[2])).join(', ') || 'aucune frontière terrestre'], ['Indicatif', App.esc(x[5])], ['Internet', App.esc(x[6])], ['Grandes villes', pl('vil')], ['Cours d\'eau', pl('riv')], ['Sommets', pl('mon')], ['Patrimoine mondial', pl('une')]].filter((r) => r[1]);
+    return `<table class="geo-fiche">${rows.map((r) => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</table><div class="row small faint">Wikidata, mledoze/countries<span class="spacer"></span>${App.reportBtn('Géographie', 'geo:' + c[0], c[2] + ' · ' + x.slice(0, 5).join(' | '))}</div>`;
+  }
   function detail(c) {
     const m = App.modal(c[2], `<div class="geo-detail"><img class="geo-flag big" src="${flagUrl(c[0])}" alt="Drapeau"><div><div class="small muted">Capitale</div><div style="font-size:20px;font-family:var(--font-display)">${App.esc(c[3].split('|').join(' / '))}</div><div class="small muted" style="margin-top:6px">${c[4]}</div>${c[5] ? `<p class="small" style="margin:8px 0 0">${App.esc(c[5])}</p>` : ''}</div></div>
+      ${ficheHtml(c)}
       <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px;margin-top:14px"><div class="geo-shape-box sm" id="gd-shape"><div class="small muted">Chargement…</div></div><div class="geo-map-box sm" id="gd-map"></div></div>`);
     loadAtlas().then(() => { if (!m.el.isConnected) return; m.el.querySelector('#gd-shape').innerHTML = shapeSvg(c[0]); m.el.querySelector('#gd-map').innerHTML = mapSvg(c[0], c[4]); })
       .catch(() => { m.el.querySelector('#gd-shape').innerHTML = '<div class="small muted">Carte indisponible hors-ligne.</div>'; });
@@ -313,6 +368,6 @@
       el.innerHTML = `<div class="small muted" style="margin-bottom:6px">Pays du jour</div><div class="row" style="gap:12px"><img class="geo-flag" src="${flagUrl(c[0])}" alt="" style="width:64px"><div><b>${App.esc(c[2])}</b><div class="small muted">${App.esc(capMain(c))}</div></div></div>
         <div class="small ${due ? '' : 'faint'}" style="margin-top:10px">${due ? due + ' carte(s) à réviser' : 'Révisions à jour'}</div>`;
     },
-    widgetData() { const due = Object.values(cards()).filter((k) => k.due <= Date.now()).length; return { due, best: S.get('best', 0) }; },
+    widgetData() { const due = Object.values(cards()).filter((k) => k.due <= Date.now()).length; return { due, dues: Object.values(cards()).map((k) => k.due), best: S.get('best', 0) }; },
   });
 })();

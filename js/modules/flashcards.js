@@ -760,7 +760,7 @@
     widgetData() {
       const all = Object.values(cards()), lg = log();
       const per = decks().map((d) => { const p = pools(d, all, lg); return { name: d.name, color: d.color, due: p.neu.length + p.learn.length + p.rev.length }; });
-      return { due: per.reduce((s, x) => s + x.due, 0), decks: per };
+      return { dues: all.filter((c) => c.state === 'review' && !c.suspended && c.due >= dayCutoff(Date.now())).map((c) => c.due), due: per.reduce((s, x) => s + x.due, 0), decks: per };
     },
   });
 

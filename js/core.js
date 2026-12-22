@@ -80,6 +80,7 @@
     camera: '<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H8l1.5-2h5L16 6h2.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.5"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
@@ -280,6 +281,18 @@
     m.el.querySelector('#bk-never').onclick = () => { settings.set('backupEvery', 0); m.close(); toast('Rappel désactivé (réactivable dans Réglages)'); };
   }
 
+  /* ---------- Données volumineuses ----------
+     Les scripts data/ marqués `defer` dans index.html arrivent après le premier affichage.
+     App.onData(fn) : exécute fn quand ils sont tous là (tout de suite s'ils le sont déjà). */
+  let dataOk = false, touched = false; const waiting = [];
+  const onData = (fn) => { if (dataOk) fn(); else waiting.push(fn); };
+  document.addEventListener('DOMContentLoaded', () => {
+    dataOk = true;
+    waiting.splice(0).forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
+    if (current && !touched) route(); // on redessine, sauf si l'utilisateur a déjà commencé quelque chose
+  });
+  ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, () => { touched = true; }, { once: true, capture: true }));
+
   function start() {
     applyTheme();
     matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
@@ -298,7 +311,7 @@
 
   window.App = {
     registerModule, getModule, get modules() { return modules.slice(); },
-    store, on, off, emit, go, route, renderNav, applyTheme, start,
+    store, on, off, emit, go, route, renderNav, applyTheme, start, onData, get dataReady() { return dataOk; },
     esc, pad, dateKey, parseKey, dayNumber, uid, shuffle, rand, normalize,
     icon, speak, toast, modal, exportAll, importAll, backup, restore, saveBackupFile, persist, storageInfo, ACCENTS, settings,
     data: {},

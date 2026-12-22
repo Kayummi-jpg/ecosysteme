@@ -3,7 +3,7 @@
 // icon-color: deep-purple; icon-glyph: th-large;
 /* =====================================================================
    WIDGET iPHONE — Résumé de l'écosystème (taille moyenne ou grande)
-   Mot du jour + prochain évènement + révisions de langues + record de calcul.
+   Mot du jour + prochain évènement + total des révisions + record de calcul.
    Les infos « langues » et « calcul » viennent de la dernière synchro (Eco Sync).
    Pour un NOUVEAU module : ajoutez widgetData() dans le module, puis une ligne ici.
    ===================================================================== */
@@ -20,12 +20,25 @@ const dir = fm.documentsDirectory();
 const read = (f) => { const p = fm.joinPath(dir, f); return fm.fileExists(p) ? JSON.parse(fm.readString(p)) : null; };
 
 // Mot du jour (même calcul que l'app)
-let words = null;
-try {
-  const txt = await new Request(APP_URL + "data/words.js").loadString();
-  words = JSON.parse(txt.slice(txt.indexOf("["), txt.lastIndexOf("]") + 1));
-  fm.writeString(fm.joinPath(dir, "eco-words.json"), JSON.stringify(words));
-} catch (e) { words = read("eco-words.json"); }
+const cachePath = fm.joinPath(dir, "eco-words-v7.json");
+// words.js puis words-2.js : la même liste que l'app. Gardée 7 jours, puis utilisable hors connexion.
+async function loadWords() {
+  const box = {};
+  try {
+    if (fm.fileExists(cachePath) && Date.now() - fm.modificationDate(cachePath).getTime() < 7 * 86400000) return JSON.parse(fm.readString(cachePath));
+    for (const f of ["words.js", "words-2.js"]) {
+      const req = new Request(APP_URL + "data/" + f); req.timeoutInterval = 15;
+      const txt = await req.loadString();
+      if (req.response.statusCode !== 200) throw new Error(f + " introuvable");
+      new Function("window", txt)(box);
+    }
+    fm.writeString(cachePath, JSON.stringify(box.ECO_WORDS));
+    return box.ECO_WORDS;
+  } catch (e) {
+    return fm.fileExists(cachePath) ? JSON.parse(fm.readString(cachePath)) : null;
+  }
+}
+const words = await loadWords();
 const d = new Date();
 const n = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2024, 0, 1)) / 86400000);
 const WORD_OFFSET = 1036; // identique à word.js dans l'app
@@ -63,14 +76,17 @@ const todayKey = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0
 const ev = (mods.calendar || []).filter((e) => e.date >= todayKey)[0];
 tile(row, "Agenda", ev ? ev.title : "Libre", ev ? (ev.date.slice(8) + "/" + ev.date.slice(5, 7) + (ev.start ? " · " + ev.start : "")) : "rien de prévu", new Color("#2f5d8a"));
 const lang = mods.lang;
-tile(row, "Langues", lang ? lang.due + " à revoir" : "—", lang ? "série : " + lang.streak + " j" : "lancez Eco Sync", new Color("#3d7a5a"));
+const minute = Date.now() / 60000;
+const dueOf = (k) => { const m = mods[k]; return m ? ((k === "word" ? m.toReview : m.due) || 0) + (m.dues || []).filter((x) => x <= minute).length : 0; };
+const totalDue = ["lang", "flash", "word", "geo", "history", "trading", "claude"].reduce((s, k) => s + dueOf(k), 0);
+tile(row, "À réviser", sync ? totalDue + " cartes" : "—", lang ? "langues : " + dueOf("lang") + " · série " + lang.streak + " j" : "lancez Eco Sync", new Color("#3d7a5a"));
 if (family === "large") {
   w.addSpacer(8);
   const row2 = w.addStack(); row2.spacing = 8;
   const m = mods.math;
   tile(row2, "Calcul mental", m && m.best ? String(m.best) : "—", "record 2 min", new Color("#b07a1c"));
   const wd = mods.word;
-  tile(row2, "Quiz anglais", wd ? wd.toReview + " mot(s)" : "—", "à réviser", new Color("#9a3f5a"));
+  tile(row2, "Quiz anglais", wd ? dueOf("word") + " mot(s)" : "—", "à réviser", new Color("#9a3f5a"));
   // ➕ Nouveau module ? Ajoutez une tuile ici avec mods.<idDuModule>
 }
 w.addSpacer();

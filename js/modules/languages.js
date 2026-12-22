@@ -29,6 +29,8 @@
   let INDEX = null, GINDEX = null;
   /** Une unité peut fournir directement `items` : on la découpe en leçons de ~7 mots. */
   function prepare() {
+    // Unités rangées par niveau (l'ordre du fichier est gardé à l'intérieur d'un niveau)
+    Object.values(LANGS()).forEach((L) => { const r = (u) => { const i = (L.levels || []).indexOf(u.level); return i < 0 ? 0 : i; }; L.units = (L.units || []).map((u, i) => [u, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1]).map((x) => x[0]); });
     Object.values(LANGS()).forEach((L) => (L.units || []).forEach((u) => {
       if (u.lessons || !u.items) return;
       const n = Math.max(1, Math.round(u.items.length / (u.size || 7)));
@@ -185,7 +187,8 @@
     const mid = mode === 'cloze' ? '<span class="cloze-gap">' + '_'.repeat(Math.max(3, Math.min(10, base.length))) + '</span>' : '<b class="hl">' + esc(w) + '</b>';
     return esc(it.ex.slice(0, i)) + mid + esc(it.ex.slice(i + base.length));
   }
-  const exBlock = (it, opts) => it.ex ? `<div class="ex-sent">${opts && opts.cloze ? inSentence(it, 'cloze') : inSentence(it)}${it.exRoman ? `<div class="small muted">${esc(it.exRoman)}</div>` : ''}${opts && opts.hideFr ? '' : `<div class="small muted ex-fr">${esc(it.exFr)}</div>`}</div>` : '';
+  const repBtn = (it) => App.reportBtn(LANGS()[it.lang].name, it.id, it.term + ' = ' + it.fr + (it.ex ? ' · ' + it.ex + ' / ' + it.exFr : ''));
+  const exBlock = (it, opts) => (it.ex ? `<div class="ex-sent">${opts && opts.cloze ? inSentence(it, 'cloze') : inSentence(it)}${it.exRoman ? `<div class="small muted">${esc(it.exRoman)}</div>` : ''}${opts && opts.hideFr ? '' : `<div class="small muted ex-fr">${esc(it.exFr)}</div>`}</div>` : '') + (opts && opts.hideFr ? '' : repBtn(it));
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   function listen(lang, onText) {
     if (!SR) return App.toast('Reconnaissance vocale indisponible dans ce navigateur');
@@ -286,7 +289,8 @@
     lesson(body, L, les.items.map((it) => idx[L.id + ':' + it[0]]), { key: lessonKey(L, ui, li) });
   }
 
-  function renderPath(body, L) {
+  const openLvl = {}; // niveaux dépliés à la main : 'es:B1' → true/false
+  function renderPath(body, L, stay) {
     const prog = progress(L.id);
     const myRank = rank(L, levelOf(L));
     const idx = index();
@@ -295,37 +299,49 @@
     const doneLessons = L.units.reduce((s, u, ui) => s + u.lessons.filter((_, li) => prog[lessonKey(L, ui, li)]).length, 0);
     let unlocked = true; let todoMarked = false;
     let html = planCard(L) + `<div class="card row wrap" style="margin:12px 0 6px">
-      <div><b>${doneLessons}/${totalLessons} leçons</b> · ${learned} mots en mémoire<div class="small muted">Niveau ${esc(levelOf(L))} : les unités en dessous sont ouvertes en révision, la suite se débloque leçon par leçon.</div></div>
+      <div><b>${doneLessons}/${totalLessons} leçons</b> · ${learned} mots en mémoire<div class="small muted">Niveau ${esc(levelOf(L))} : les unités en dessous sont ouvertes en révision, la suite se débloque leçon par leçon. Touchez un niveau ou une unité pour les déplier.</div></div>
       <span class="spacer"></span><button class="btn" id="l-practice" ${learned < 4 ? 'disabled' : ''}>${App.icon('sparkles', 16)}Pratique des mots fragiles</button></div><div class="path">`;
-    const zig = [0, 50, 80, 50, 0, -50, -80, -50];
+    const zig = [0, 50, 80, 50, 0, -50, -80, -50].map((x) => (window.innerWidth < 560 ? x * 0.6 : x));
     let n = 0;
+    const cur = nextLesson(L); let lastLvl = null, shut = false;
+    const nodesOf = []; // HTML des leçons de chaque unité, posé seulement à l'ouverture
+    const lvls = {}; L.units.forEach((u, ui) => { const o = lvls[u.level] = lvls[u.level] || { units: 0, n: 0, done: 0 }; o.units++; o.n += u.lessons.length; o.done += u.lessons.filter((_, li) => prog[lessonKey(L, ui, li)]).length; });
+    const curLvl = cur ? L.units[cur.ui].level : levelOf(L);
     L.units.forEach((u, ui) => {
-      const below = u.level && rank(L, u.level) < myRank;
+      const low = u.level && rank(L, u.level) < myRank;
+      const below = low || !cur || ui !== cur.ui;
+      if (u.level !== lastLvl) {
+        lastLvl = u.level; const key = L.id + ':' + u.level; const o = lvls[u.level];
+        shut = !(openLvl[key] == null ? u.level === curLvl : openLvl[key]);
+        html += `<button class="path-lvl" data-lvl="${esc(key)}" aria-expanded="${!shut}"><b>${esc(u.level || 'Bases')}</b><span class="small muted">${o.units} unité${o.units > 1 ? 's' : ''} · ${o.done}/${o.n} leçons</span><span class="spacer"></span><span class="small">${shut ? 'Afficher' : 'Masquer'}</span></button>`;
+      }
       const uDone = u.lessons.filter((_, li) => prog[lessonKey(L, ui, li)]).length;
-      html += `<div class="unit-banner" style="background:${L.color}${below ? ';opacity:.75' : ''}">
-        <div class="small row" style="opacity:.9;font-weight:700;gap:6px">UNITÉ ${ui + 1}${u.level ? ` · ${esc(u.level)}` : ''}${below ? ' · RÉVISION' : ''}<span class="spacer"></span>${uDone}/${u.lessons.length}</div>
+      if (!shut) html += `<div class="unit-banner" style="background:${L.color}${below ? ';opacity:.8' : ''}">
+        <div class="small row" style="opacity:.9;font-weight:700;gap:6px">UNITÉ ${ui + 1}${u.level ? ` · ${esc(u.level)}` : ''}${low ? ' · RÉVISION' : ''}<span class="spacer"></span>${uDone}/${u.lessons.length}</div>
         <div class="row"><h3>${esc(u.title)}</h3><span class="spacer"></span>
         ${below ? `<button class="btn sm on-color" data-toggle="${ui}">Afficher</button>` : ''}
         <button class="btn sm on-color" data-guide="${ui}">${App.icon('book', 14)}Guide</button></div></div>
         <div class="path ${below ? 'hidden' : ''}" id="unit-${ui}" style="padding:0;width:100%">`;
+      let nodes = '';
       u.lessons.forEach((les, li) => {
         const p = prog[lessonKey(L, ui, li)];
-        const isOpen = below || unlocked;
-        const todo = isOpen && !p && !below && !todoMarked;
+        const isOpen = low || !!p || unlocked;
+        const todo = isOpen && !p && !low && !todoMarked;
         if (todo) todoMarked = true;
-        html += `<button class="node ${isOpen ? '' : 'locked'}" ${todo ? 'data-todo="1"' : ''} data-u="${ui}" data-li="${li}" style="background:${L.color};transform:translateX(${zig[n % zig.length]}px)" ${isOpen ? '' : 'aria-disabled="true"'} aria-label="${esc(les.title)}">
+        nodes += `<button class="node ${isOpen ? '' : 'locked'}" ${todo ? 'data-todo="1"' : ''} data-u="${ui}" data-li="${li}" style="background:${L.color};transform:translateX(${zig[n % zig.length]}px)" ${isOpen ? '' : 'aria-disabled="true"'} aria-label="${esc(les.title)}">
           ${p ? App.icon('star', 26) : isOpen ? App.icon('play', 24) : '<span style="font-size:20px">·</span>'}${p ? `<span class="crown">${p.done}</span>` : ''}</button>
           <div class="node-label" style="transform:translateX(${zig[n % zig.length]}px)">${esc(les.title)}</div>`;
-        if (!p && !below) unlocked = false;
+        if (!p && !low) unlocked = false;
         n++;
       });
-      html += '</div>';
+      nodesOf[ui] = nodes;
+      if (!shut) html += (below ? '' : nodes) + '</div>';
     });
     body.innerHTML = html + '</div>';
     body.querySelector('#l-session').onclick = () => startSession(body, L);
     body.querySelector('#l-practice').onclick = () => practice(body, L);
     body.querySelectorAll('[data-toggle]').forEach((b) => b.onclick = () => {
-      const box = body.querySelector('#unit-' + b.dataset.toggle); box.classList.toggle('hidden');
+      const box = body.querySelector('#unit-' + b.dataset.toggle); if (!box.innerHTML.trim()) box.innerHTML = nodesOf[+b.dataset.toggle]; box.classList.toggle('hidden');
       b.textContent = box.classList.contains('hidden') ? 'Afficher' : 'Masquer';
     });
     body.querySelectorAll('[data-guide]').forEach((b) => b.onclick = () => {
@@ -341,7 +357,9 @@
       };
       bindSay(m.el);
     });
-    body.querySelectorAll('.node').forEach((b) => b.onclick = () => {
+    body.querySelectorAll('[data-lvl]').forEach((b) => b.onclick = () => { openLvl[b.dataset.lvl] = b.getAttribute('aria-expanded') !== 'true'; const y = window.scrollY; renderPath(body, L, true); window.scrollTo(0, y); });
+    body.querySelector('div.path').onclick = (e) => {
+      const b = e.target.closest('.node'); if (!b) return;
       if (b.classList.contains('locked')) return App.toast('Terminez la leçon précédente pour débloquer celle-ci');
       const ui = +b.dataset.u, li = +b.dataset.li; const les = L.units[ui].lessons[li];
       const pl = plan(L);
@@ -352,9 +370,9 @@
       bindSay(m.el);
       m.el.querySelector('#n-go').onclick = () => { m.close(); openLesson(body, L, ui, li); };
       m.el.querySelector('#n-known').onclick = () => { markKnown(L, ui, li); m.close(); App.toast('Leçon validée — les mots reviendront en révision dans ~2 semaines'); renderPath(body, L); };
-    });
+    };
     const target = body.querySelector('.node[data-todo]');
-    if (target) setTimeout(() => target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+    if (target && !stay) setTimeout(() => target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
   }
   function wordRow(it) {
     if (!it) return '';
@@ -1012,6 +1030,8 @@
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">${METHOD.map(([t, w, h]) => `<div class="card"><h3 style="margin-bottom:6px">${t}</h3><p style="margin:0 0 8px">${w}</p><p class="small" style="margin:0;color:var(--accent)">${h}</p></div>`).join('')}</div>`;
   }
 
+  App.onData(() => { if (INDEX) reindex(); });
+
   App.registerModule({
     id: 'lang',
     title: 'Langues',
@@ -1034,7 +1054,7 @@
     },
     widgetData() {
       index();
-      return { due: dueCards(null, { noIntro: true }).length, streak: streak(), perLang: Object.values(LANGS()).map((l) => ({ name: l.name, flag: l.flag, due: dueCards(l.id, { noIntro: true }).length })) };
+      return { dues: Object.values(cards()).filter((c) => !c.suspended && info(c.id)).map((c) => c.due), due: dueCards(null, { noIntro: true }).length, streak: streak(), perLang: Object.values(LANGS()).map((l) => ({ name: l.name, flag: l.flag, due: dueCards(l.id, { noIntro: true }).length })) };
     },
   });
 })();

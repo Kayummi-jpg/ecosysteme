@@ -30,6 +30,7 @@
   <!-- Noyau -->
   <script src="js/core.js"></script>
   <script src="js/sync.js"></script>
+  <script src="js/reports.js"></script>
   <!-- Bibliothèques partagées -->
   <script src="js/lib/fsrs.js"></script>
   <!-- Données -->
@@ -54,6 +55,9 @@
   <script src="data/history19-course.js"></script>
   <script src="data/history19-timeline.js"></script>
   <script src="data/trading-course.js"></script>
+  <script src="data/history19-course-2.js"></script>
+  <script src="data/trading-course-2.js"></script>
+  <script src="data/claude-course-3.js"></script>
   <!-- Modules : pour en ajouter un, créez js/modules/xxx.js et ajoutez une ligne ici -->
   <script src="js/modules/dashboard.js"></script>
   <script src="js/modules/calendar.js"></script>
@@ -72,5 +76,18 @@
   <script src="js/modules/mentalmath.js"></script>
   <script src="js/modules/settings.js"></script>
   <script>App.start();</script>
+  <!-- Grandes bases de données : chargées après le premier affichage (voir App.onData) -->
+  <script defer src="data/facts-wiki-1.js"></script>
+  <script defer src="data/facts-wiki-2.js"></script>
+  <script defer src="data/facts-wiki-3.js"></script>
+  <script defer src="data/words-2.js"></script>
+  <script defer src="data/lang-es-web.js"></script>
+  <script defer src="data/lang-ru-web.js"></script>
+  <script defer src="data/lang-zh-web1.js"></script>
+  <script defer src="data/lang-zh-web2.js"></script>
+  <script defer src="data/history-chrono.js"></script>
+  <script defer src="data/history-people.js"></script>
+  <script defer src="data/geo-data.js"></script>
+  <script defer src="data/prices.js"></script>
 </body>
 </html>

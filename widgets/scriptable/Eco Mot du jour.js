@@ -19,15 +19,21 @@ const TEXT = Color.dynamic(new Color("#22201c"), new Color("#ebe6dc"));
 const MUTED = Color.dynamic(new Color("#6b655b"), new Color("#a39d91"));
 
 const fm = FileManager.local();
-const cachePath = fm.joinPath(fm.documentsDirectory(), "eco-words.json");
+const cachePath = fm.joinPath(fm.documentsDirectory(), "eco-words-v7.json");
 
+// words.js puis words-2.js : la même liste que l'app. Gardée 7 jours, puis utilisable hors connexion.
 async function loadWords() {
+  const box = {};
   try {
-    const txt = await new Request(APP_URL + "data/words.js").loadString();
-    const json = txt.slice(txt.indexOf("["), txt.lastIndexOf("]") + 1);
-    const words = JSON.parse(json);
-    fm.writeString(cachePath, JSON.stringify(words));
-    return words;
+    if (fm.fileExists(cachePath) && Date.now() - fm.modificationDate(cachePath).getTime() < 7 * 86400000) return JSON.parse(fm.readString(cachePath));
+    for (const f of ["words.js", "words-2.js"]) {
+      const req = new Request(APP_URL + "data/" + f); req.timeoutInterval = 15;
+      const txt = await req.loadString();
+      if (req.response.statusCode !== 200) throw new Error(f + " introuvable");
+      new Function("window", txt)(box);
+    }
+    fm.writeString(cachePath, JSON.stringify(box.ECO_WORDS));
+    return box.ECO_WORDS;
   } catch (e) {
     if (fm.fileExists(cachePath)) return JSON.parse(fm.readString(cachePath));
     return [{ w: "serendipity", t: "nom", fr: "l'heureux hasard", ex: "Configure APP_URL in the script.", exfr: "Configurez APP_URL dans le script." }];
@@ -104,7 +110,7 @@ if (config.runsInWidget) Script.setWidget(w);
 else await w.presentMedium();
 Script.complete();
 } catch (err) {
-  // En cas de problÃ¨me, le widget affiche l'erreur au lieu de rester vide
+  // En cas de problème, le widget affiche l'erreur au lieu de rester vide
   const ew = new ListWidget();
   const t1 = ew.addText("Erreur du widget"); t1.font = Font.boldSystemFont(13);
   const t2 = ew.addText(String(err)); t2.font = Font.systemFont(10); t2.minimumScaleFactor = 0.5;

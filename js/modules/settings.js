@@ -50,11 +50,18 @@ App.registerModule({
 
         <section class="card stack">
           <h2>Widgets iPhone</h2>
-          <p class="small muted">Les widgets (app gratuite <b>Scriptable</b>) affichent le mot du jour automatiquement.
-          Pour qu'ils affichent aussi <b>vos évènements</b> et vos <b>révisions</b>, appuyez ci-dessous puis lancez le script
+          <p class="small muted">Les widgets (app gratuite <b>Scriptable</b>) affichent le mot, le fait et le pays du jour automatiquement.
+          Pour qu'ils affichent aussi <b>vos évènements</b> et le <b>nombre de cartes à réviser</b>, appuyez ci-dessous puis lancez le script
           « Eco Sync » dans Scriptable (ou via un raccourci automatique).</p>
           <div class="row wrap"><button class="btn primary" id="s-sync">${App.icon('sparkles', 16)}Copier les données pour les widgets</button>
           <a class="btn" href="widgets/" target="_blank" rel="noopener">${App.icon('download', 16)}Installer les widgets</a></div>
+        </section>
+
+        <section class="card stack" id="s-reports"></section>
+
+        <section class="card stack" id="s-credits">
+          <h2>Sources des données</h2>
+          <p class="small muted" style="margin:0">Wikipédia en français (anecdotes, chronologie ; CC BY-SA 4.0) · Wiktionnaire via kaikki.org (sens, prononciations ; CC BY-SA 4.0) · Tatoeba (phrases ; CC BY 2.0 FR) · CFDICT de <a href="https://chine.in" target="_blank" rel="noopener">Chine Informations</a> (CC BY-SA 3.0) · listes HSK de complete-hsk-vocabulary (MIT) · fréquences de mots FrequencyWords / OpenSubtitles (CC BY-SA 4.0) · Wikidata (lieux, personnalités ; CC0) · mledoze/countries (ODbL) · Natural Earth, flagcdn · Coin Metrics (CC BY-NC 4.0) et Banque centrale européenne (prix). Les données ont été triées et raccourcies ; les fichiers dérivés gardent la licence de leur source.</p>
         </section>
 
         <section class="card stack">
@@ -147,10 +154,25 @@ App.registerModule({
     if (window.EcoSync) { drawSync(); const offSync = EcoSync.onChange(() => { if (document.body.contains(syncBox)) drawSync(); else offSync(); }); }
     else syncBox.remove();
 
+    // --- Erreurs signalées (js/reports.js) ---
+    const drawRep = () => {
+      const box = el.querySelector('#s-reports'); const l = App.reports.all();
+      box.innerHTML = `<h2>Erreurs signalées${l.length ? ` (${l.length})` : ''}</h2>` + (l.length ? `<p class="small muted" style="margin:0">Copiez la liste et collez-la à Claude : il pourra vérifier et corriger les données.</p>
+        <div class="rep-list">${l.map((r) => `<div class="rep-item"><div style="flex:1;min-width:0"><div class="small"><b>${App.esc(r.reason)}</b> <span class="faint">· ${App.esc(r.kind)}</span></div><div class="small muted">${App.esc(r.text)}</div>${r.note ? `<div class="small">${App.esc(r.note)}</div>` : ''}</div><button class="icon-btn sm-ic" data-rdel="${App.esc(r.id)}" aria-label="Supprimer">${App.icon('trash', 14)}</button></div>`).join('')}</div>
+        <div class="row wrap"><button class="btn primary" id="rep-copy">Copier pour Claude</button><button class="btn ghost sm" id="rep-clear">Tout effacer</button></div>` : '<p class="small muted" style="margin:0">Aucune. Touchez le petit drapeau « Signaler » sur une anecdote, un mot, une carte ou un cours si quelque chose vous semble faux.</p>');
+      box.querySelectorAll('[data-rdel]').forEach((b) => b.onclick = () => { App.reports.remove(b.dataset.rdel); drawRep(); });
+      const c = box.querySelector('#rep-copy'); if (c) { c.onclick = async () => { await copyText(App.reports.asText()); App.toast('Copié : collez-le dans une conversation avec Claude', 3500); }; box.querySelector('#rep-clear').onclick = () => { if (confirm('Effacer tous les signalements ?')) { App.reports.clear(); drawRep(); } }; }
+    };
+    drawRep();
+
     // --- Widgets iPhone : chaque module peut fournir widgetData() ---
     el.querySelector('#s-sync').addEventListener('click', async () => {
       const payload = { app: 'ecosysteme-widgets', generatedAt: new Date().toISOString(), modules: {} };
-      App.modules.forEach((m) => { if (typeof m.widgetData === 'function') { try { payload.modules[m.id] = m.widgetData(); } catch (e) { console.error(e); } } });
+      App.modules.forEach((m) => { if (typeof m.widgetData === 'function') { try {
+        const d = payload.modules[m.id] = m.widgetData();
+        // dues : échéances des 7 prochains jours, en minutes, pour que le widget « Eco Révisions » compte tout seul
+        if (d && d.dues) { const t = Date.now(); d.dues = d.dues.filter((x) => x > t && x < t + 7 * 864e5).map((x) => Math.round(x / 60000)); }
+      } catch (e) { console.error(e); } } });
       await copyText(JSON.stringify(payload));
       App.toast('Copié ! Lancez « Eco Sync » dans Scriptable');
     });

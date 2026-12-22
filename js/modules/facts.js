@@ -1,5 +1,6 @@
 /* Module : Le saviez-vous ? — un fait étonnant par jour
-   Données : data/facts-*.js → window.ECO_FACTS = [[catégorie, fait, précision], …]
+   Données : data/facts-*.js → window.ECO_FACTS = [[catégorie, fait, précision, article Wikipédia source], …]
+   facts-1 à 4 : 403 faits rédigés pour l'app (relus, sans source jointe) ; facts-wiki-* : « Le saviez-vous ? » de Wikipédia.
    Le fait du jour dépend seulement de la date (identique sur tous les appareils, sans synchro).
    Stockage : fav (ids favoris), known ({id: 1 = je savais, 0 = je ne savais pas}) */
 (function () {
@@ -10,11 +11,13 @@
     espace: ['Espace', '#2f5d8a'], animaux: ['Animaux', '#3d7a5a'], corps: ['Corps humain', '#9a3f5a'], science: ['Science', '#1f6f78'],
     histoire: ['Histoire', '#b07a1c'], langues: ['Langues', '#6b4f8a'], 'géo': ['Géographie', '#3d7a5a'], tech: ['Technologie', '#5a554c'],
     art: ['Art & culture', '#9a3f5a'], cuisine: ['Cuisine', '#b4532a'], maths: ['Maths', '#2f5d8a'], nature: ['Nature', '#3d7a5a'],
+    sport: ['Sport', '#b4532a'], divers: ['Divers', '#5a554c'],
   };
   const idxFor = (d) => { const n = F().length; return n ? (((App.dayNumber(d) - OFFSET) % n) + n) % n : 0; };
   const cat = (c) => CATS[c] || [c, 'var(--accent)'];
   const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
 
+  const wikiUrl = (t) => 'https://fr.wikipedia.org/wiki/' + encodeURIComponent(t.charAt(0).toUpperCase() + t.trim().slice(1).replace(/ /g, '_'));
   function factHtml(i, big) {
     const f = F()[i]; if (!f) return '';
     const [name, color] = cat(f[0]);
@@ -23,6 +26,7 @@
       <div class="fact-cat"><i class="dot" style="background:${color}"></i>${name}<span class="faint">· n° ${i + 1}</span></div>
       <p class="fact-text">${App.esc(f[1])}</p>
       ${f[2] ? `<p class="fact-more">${App.esc(f[2])}</p>` : ''}
+      <div class="row wrap small fact-src">${f[3] ? `<a href="${wikiUrl(f[3])}" target="_blank" rel="noopener">Source : ${App.esc(f[3])}</a>` : '<span class="faint">Sans source jointe</span>'}<span class="spacer"></span>${App.reportBtn('Anecdote', 'facts:' + (i + 1), f[1])}</div>
       ${big ? `<div class="row wrap fact-acts">
         <button class="btn sm ${S.get('known', {})[i] === 1 ? 'primary' : ''}" data-k="1">Je savais</button>
         <button class="btn sm ${S.get('known', {})[i] === 0 ? 'primary' : ''}" data-k="0">Je ne savais pas !</button>
@@ -37,13 +41,13 @@
     const sp = box.querySelector('[data-speak]'); if (sp) sp.onclick = () => App.speak(F()[i][1] + ' ' + (F()[i][2] || ''), 'fr-FR', 1);
   }
 
-  let tab = 'today', catFilter = '', randomI = null;
+  let tab = 'today', catFilter = '', randomI = null, exq = '', exn = 20, exSeed = Math.floor(Math.random() * 1e6);
   function render(el) {
     const today = idxFor(new Date());
     const known = S.get('known', {}); const seen = Object.keys(known).length; const surprised = Object.values(known).filter((v) => v === 0).length;
     el.innerHTML = `
-      <div class="page-head"><div><h1>Le saviez-vous ?</h1><div class="sub">${F().length} faits · un nouveau chaque jour pendant plus d'un an${seen ? ` · ${surprised} découverte(s) sur ${seen}` : ''}</div></div></div>
-      <div class="tabs" id="fx-tabs">${[['today', 'Aujourd\'hui'], ['past', 'Jours précédents'], ['fav', 'Favoris'], ['random', 'Au hasard']].map(([a, b]) => `<button data-t="${a}" class="${a === tab ? 'on' : ''}">${b}</button>`).join('')}</div>
+      <div class="page-head"><div><h1>Le saviez-vous ?</h1><div class="sub">${F().length} faits · un nouveau chaque jour pendant ${Math.floor(F().length / 365)} ans${seen ? ` · ${surprised} découverte(s) sur ${seen}` : ''}</div></div></div>
+      <div class="tabs" id="fx-tabs">${[['today', 'Aujourd\'hui'], ['explore', 'Explorer'], ['past', 'Jours précédents'], ['fav', 'Favoris'], ['random', 'Au hasard']].map(([a, b]) => `<button data-t="${a}" class="${a === tab ? 'on' : ''}">${b}</button>`).join('')}</div>
       <div id="fx-main"></div>`;
     const rerender = () => render(el);
     el.querySelector('#fx-tabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; if (tab === 'random') randomI = null; rerender(); } };
@@ -61,6 +65,23 @@
           .map((o) => `<div class="card fact-row"><div class="small faint" style="margin-bottom:4px">${o.d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>${factHtml(o.i)}</div>`).join('') || '<div class="card empty">Aucun fait dans cette catégorie pour l\'instant.</div>'
           : '<div class="card empty">Les faits des jours précédents apparaîtront ici, jour après jour.</div>');
       main.querySelectorAll('.fx-cat').forEach((b) => b.onclick = () => { catFilter = b.dataset.c; rerender(); });
+    } else if (tab === 'explore') {
+      const cnt = {}; F().forEach((f) => { cnt[f[0]] = (cnt[f[0]] || 0) + 1; });
+      main.innerHTML = `<input type="search" id="fx-q" placeholder="Chercher dans ${F().length} faits…" value="${App.esc(exq)}" style="margin-bottom:10px">
+        <div class="row wrap" style="margin-bottom:12px;gap:6px"><button class="chip fx-cat ${!catFilter ? 'on' : ''}" data-c="">Toutes</button>${Object.entries(CATS).map(([k, v]) => `<button class="chip fx-cat ${catFilter === k ? 'on' : ''}" data-c="${k}"><i class="dot" style="background:${v[1]}"></i>${v[0]} <span class="faint">${cnt[k] || 0}</span></button>`).join('')}</div><div id="fx-list"></div>`;
+      // ordre mélangé mais stable pendant la visite, pour picorer sans tomber toujours sur les mêmes
+      const mix = (i) => (Math.imul(i + exSeed, 2654435761) >>> 0);
+      const draw = () => {
+        const q = App.normalize(exq); const hits = [];
+        F().forEach((f, i) => { if ((!catFilter || f[0] === catFilter) && (!q || App.normalize(f[1] + ' ' + (f[3] || '')).includes(q))) hits.push(i); });
+        hits.sort((a, b) => mix(a) - mix(b));
+        const box = main.querySelector('#fx-list');
+        box.innerHTML = hits.slice(0, exn).map((i) => `<div class="card fact-row">${factHtml(i)}</div>`).join('') + (hits.length > exn ? `<div style="text-align:center"><button class="btn" id="fx-more">Voir plus (${hits.length - exn})</button></div>` : hits.length ? '' : '<div class="card empty">Aucun fait trouvé.</div>');
+        const mo = box.querySelector('#fx-more'); if (mo) mo.onclick = () => { exn += 30; draw(); };
+      };
+      main.querySelectorAll('.fx-cat').forEach((b) => b.onclick = () => { catFilter = b.dataset.c; exn = 20; rerender(); });
+      let tm; main.querySelector('#fx-q').oninput = (e) => { exq = e.target.value; exn = 20; clearTimeout(tm); tm = setTimeout(draw, 180); };
+      draw();
     } else if (tab === 'fav') {
       const fav = S.get('fav', []);
       main.innerHTML = fav.length ? fav.slice().reverse().map((i) => `<div class="card fact-row">${factHtml(i)}</div>`).join('') : `<div class="card empty"><div class="big-mark">${App.icon('star', 24)}</div>Touchez l'étoile d'un fait pour le garder ici.</div>`;
@@ -85,7 +106,7 @@
       const i = idxFor(new Date());
       el.innerHTML = factHtml(i, false);
     },
-    widgetData() { const f = F()[idxFor(new Date())] || []; return { cat: cat(f[0])[0], text: f[1], more: f[2] || '' }; },
+    widgetData() { const f = F()[idxFor(new Date())] || []; return { cat: cat(f[0])[0], text: f[1], more: f[2] || '', src: f[3] || '' }; },
   });
   App.facts = { today: () => F()[idxFor(new Date())] };
 })();

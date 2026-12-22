@@ -3,11 +3,21 @@
    - Frise chronologique filtrable par région, personnages clés
    - Révision espacée (FSRS) : questions de cours, dates de la frise, personnages — débloqués quand un chapitre est lu
    - Défi chronologie : remettre des évènements dans l'ordre
-   Données : data/history19-course.js, data/history19-timeline.js */
+   - Chronologie mondiale 1799-2000 (évènements datés, « ce jour-là ») et personnalités : data/history-chrono.js, data/history-people.js
+   Données : data/history19-course.js, history19-course-2.js, history19-timeline.js */
 (function () {
   const S = App.store('h19');
   const H = () => window.ECO_H19 || { chapters: [], events: [], people: [] };
   const REGIONS = ['Europe', 'Amériques', 'Asie', 'Afrique', 'Moyen-Orient', 'Monde', 'Océanie'];
+  const X = () => window.ECO_CHRONO || [];
+  /** Personnalités de Wikidata, sans celles déjà présentées dans le cours */
+  let PX = null;
+  const people2 = () => { if (PX) return PX; if (!window.ECO_PEOPLE) return []; const known = H().people.map((p) => App.normalize(p[0])); return (PX = ECO_PEOPLE.filter((p) => { const n = App.normalize(p[1]); return !known.some((k) => k === n || (k.length > 6 && n.includes(k)) || (n.length > 6 && k.includes(n))); })); };
+  const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const dm = (n) => n ? (n % 100 === 1 ? '1er' : n % 100) + ' ' + MOIS[Math.floor(n / 100) - 1] : '';
+  const wikiYear = (y) => 'https://fr.wikipedia.org/wiki/' + y;
+  const thisDay = () => { const d = new Date(); const k = (d.getMonth() + 1) * 100 + d.getDate(); return X().filter((e) => e[1] === k); };
+  const chronoRow = (e) => `<div class="h19-ev-row static" style="--rc:${RC[e[3]] || 'var(--accent)'}"><b>${e[0]}</b><span>${e[1] ? `<span class="small muted">${dm(e[1])} · </span>` : ''}${App.esc(e[2])} ${App.reportBtn('Histoire', 'chrono:' + e[0] + ':' + e[1], e[0] + ' : ' + e[2])}</span></div>`;
   const RC = { 'Europe': '#2f5d8a', 'Amériques': '#3d7a5a', 'Asie': '#9a3f5a', 'Afrique': '#b07a1c', 'Moyen-Orient': '#6b4f8a', 'Monde': '#5a554c', 'Océanie': '#1f6f78' };
   const chap = (id) => H().chapters.find((c) => c.id === id);
   const read = () => S.get('read', {});
@@ -44,7 +54,19 @@
       const o = App.shuffle([pp].concat(others)).map((x) => x[0]);
       return { kind: 'Personnage', q: 'Qui est-ce ?<div class="h19-ev">' + App.esc(pp[3]) + '</div>', o, a: o.indexOf(pp[0]), why: pp[0] + ' (' + pp[1] + ') — ' + pp[2] };
     }
+    if (p[1] === 'w') {
+      const pp = people2().find((x) => x[0] === p[2]) || (window.ECO_PEOPLE || []).find((x) => x[0] === p[2]); if (!pp) return null;
+      const others = App.shuffle(people2().filter((x) => x !== pp && x[3] !== pp[3])).slice(0, 3);
+      const o = App.shuffle([pp].concat(others)).map((x) => x[1]);
+      return { kind: 'Personnalité', q: 'Qui est-ce ?<div class="h19-ev">' + App.esc(pp[3]) + '<div class="small muted">' + pp[2] + '</div></div>', o, a: o.indexOf(pp[1]), why: pp[1] + ' (' + pp[2] + ') — ' + pp[3] };
+    }
     return null;
+  }
+  /** Question « en quelle année ? » tirée de la chronologie complète */
+  function yearQuestion(e) {
+    const ys = new Set([e[0]]); for (const d of App.shuffle([4, 7, 11, 16, 23, -4, -7, -11, -16, -23])) { const y = e[0] + d; if (y >= 1799 && y <= 2000) ys.add(y); if (ys.size === 4) break; }
+    const o = [...ys].sort((a, b) => a - b).map(String);
+    return { kind: 'Chronologie', q: 'En quelle année ?<div class="h19-ev">' + App.esc(e[2]) + '</div>', o, a: o.indexOf(String(e[0])), why: (dm(e[1]) + ' ' + e[0]).trim() + ' · ' + e[3] };
   }
 
   /* ---------- Quiz générique (QCM) ---------- */
@@ -72,7 +94,7 @@
           S.update('cards', {}, (cs) => Object.assign({}, cs, { [id]: FSRS.review(c, good ? 3 : 1, Date.now(), 0.9) }));
           if (!good) queue.splice(Math.min(queue.length, i + 4), 0, id);
         }
-        el.querySelector('#hq-fb').innerHTML = `<div class="geo-fb ${good ? 'ok' : 'ko'}">${good ? 'Exact !' : 'Raté.'}<div class="small" style="font-weight:400;margin-top:4px;color:var(--text)">${App.esc(qq.why || '')}</div><button class="btn primary sm" id="hq-next" style="margin-top:10px">Continuer</button></div>`;
+        el.querySelector('#hq-fb').innerHTML = `<div class="geo-fb ${good ? 'ok' : 'ko'}">${good ? 'Exact !' : 'Raté.'}<div class="small" style="font-weight:400;margin-top:4px;color:var(--text)">${App.esc(qq.why || '')}</div><button class="btn primary sm" id="hq-next" style="margin-top:10px">Continuer</button> ${App.reportBtn('Histoire', typeof queue[i] === 'string' ? queue[i] : 'quiz:' + (qq.kind || ''), String(qq.q).replace(/<[^>]+>/g, ' ') + ' → ' + qq.o[qq.a] + ' · ' + (qq.why || ''))}</div>`;
         const n = el.querySelector('#hq-next'); n.onclick = () => { i++; show(); }; n.focus();
       });
     };
@@ -115,7 +137,7 @@
   }
 
   /* ---------- Pages ---------- */
-  let tab = 'course', region = '', openChap = null;
+  let tab = 'course', region = '', openChap = null, tlMode = 'cles', cy = null, cq = '';
   function render(el) {
     const now = Date.now(); const cs = cards();
     const due = Object.values(cs).filter((c) => c.due <= now);
@@ -127,22 +149,46 @@
     const rerender = () => render(el);
     el.querySelector('#h-tabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; openChap = null; rerender(); } };
     const main = el.querySelector('#h-main');
+    const tlSeg = () => X().length ? `<div class="seg" id="tl-m" style="margin-bottom:12px"><button data-v="cles" class="${tlMode === 'cles' ? 'on' : ''}">Dates clés du cours</button><button data-v="full" class="${tlMode === 'full' ? 'on' : ''}">Chronologie 1799-2000</button></div>` : '';
+    const bindSeg = () => { const s = main.querySelector('#tl-m'); if (s) s.onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) { tlMode = b.dataset.v; rerender(); } }; };
     if (tab === 'course') {
       if (openChap) return chapterView(main, chap(openChap), rerender);
       const rd = read(); const best = S.get('quizBest', {});
       main.innerHTML = `<div class="h19-chaps">${H().chapters.map((c, i) => `<button class="card h19-chap ${rd[c.id] ? 'done' : ''}" data-c="${c.id}" style="--rc:${RC[c.region] || 'var(--accent)'}">
         <span class="h19-n">${i + 1}</span><span class="h19-ct"><b>${App.esc(c.title)}</b><span class="small muted">${c.period} · ${c.region}${best[c.id] != null ? ' · quiz ' + best[c.id] + '/' + c.quiz.length : ''}</span></span>${rd[c.id] ? `<span class="h19-ok">${App.icon('check', 15)}</span>` : ''}</button>`).join('')}</div>`;
       main.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { openChap = b.dataset.c; rerender(); window.scrollTo(0, 0); });
+    } else if (tab === 'timeline' && tlMode === 'full') {
+      if (cy == null) cy = 1799 + (App.dayNumber() * 7) % 202;
+      const tdy = thisDay();
+      main.innerHTML = `${tlSeg()}${tdy.length ? `<div class="card" style="margin-bottom:14px"><div class="card-title">${App.icon('calendar', 14)}Un ${dm(tdy[0][1])} dans l'histoire</div><div class="h19-tl compact">${tdy.map(chronoRow).join('')}</div></div>` : ''}
+        <div class="card"><div class="row wrap" style="gap:8px;margin-bottom:10px"><button class="icon-btn" id="cy-p" aria-label="Année précédente">${App.icon('left')}</button><input type="number" id="cy" min="1799" max="2000" value="${cy}" style="width:96px" aria-label="Année"><button class="icon-btn" id="cy-n" aria-label="Année suivante">${App.icon('right')}</button><input type="search" id="cq" placeholder="Chercher dans ${X().length} évènements…" value="${App.esc(cq)}" style="flex:1;min-width:180px"><button class="btn" id="cy-quiz">${App.icon('target', 16)}Quiz des dates</button></div><div id="cy-l" class="h19-tl compact"></div><div class="small faint" id="cy-src" style="margin-top:10px"></div></div>`;
+      const draw = () => {
+        const q = App.normalize(cq); const l = q.length > 1 ? X().filter((e) => App.normalize(e[2]).includes(q)) : X().filter((e) => e[0] === cy);
+        main.querySelector('#cy-l').innerHTML = l.slice(0, 80).map(chronoRow).join('') || '<div class="empty">Aucun évènement.</div>';
+        main.querySelector('#cy-src').innerHTML = (l.length > 80 ? (l.length - 80) + ' autres résultats : précisez la recherche. ' : '') + `Source : Wikipédia, pages d'années${q.length > 1 ? '' : ` (<a href="${wikiYear(cy)}" target="_blank" rel="noopener">${cy}</a>)`}, CC BY-SA 4.0.`;
+      };
+      const setY = (y) => { cy = Math.min(2000, Math.max(1799, y || 1799)); cq = ''; main.querySelector('#cy').value = cy; main.querySelector('#cq').value = ''; draw(); };
+      main.querySelector('#cy-p').onclick = () => setY(cy - 1); main.querySelector('#cy-n').onclick = () => setY(cy + 1); main.querySelector('#cy').onchange = (e) => setY(+e.target.value);
+      main.querySelector('#cq').oninput = (e) => { cq = e.target.value; draw(); };
+      main.querySelector('#cy-quiz').onclick = () => runQuiz(main, App.shuffle(X().filter((e) => e[2].length < 150 && !/\b(1[789]|20)\d\d\b/.test(e[2]))).slice(0, 10).map(yearQuestion), { endText: 'Dix évènements pris au hasard entre 1799 et 2000.' }, rerender);
+      bindSeg(); draw();
     } else if (tab === 'timeline') {
-      const evs = H().events.filter((e) => !region || e[2] === region);
-      let html = `<div class="row wrap" style="gap:6px;margin-bottom:14px"><button class="chip fx-cat ${!region ? 'on' : ''}" data-r="">Tout</button>${REGIONS.map((r) => `<button class="chip fx-cat ${region === r ? 'on' : ''}" data-r="${r}"><i class="dot" style="background:${RC[r]}"></i>${r}</button>`).join('')}</div><div class="h19-tl">`;
+      const evs = H().events.filter((e) => !region || e[2] === region).sort((a, b) => a[0] - b[0]);
+      let html = tlSeg() + `<div class="row wrap" style="gap:6px;margin-bottom:14px"><button class="chip fx-cat ${!region ? 'on' : ''}" data-r="">Tout</button>${REGIONS.map((r) => `<button class="chip fx-cat ${region === r ? 'on' : ''}" data-r="${r}"><i class="dot" style="background:${RC[r]}"></i>${r}</button>`).join('')}</div><div class="h19-tl">`;
       let dec = null;
       evs.forEach((e) => { const d = Math.floor(e[0] / 10) * 10; if (d !== dec) { dec = d; html += `<div class="h19-dec">${d}s</div>`; } html += `<div class="h19-ev-row" data-c="${e[3]}" style="--rc:${RC[e[2]]}"><b>${e[0]}</b><span>${App.esc(e[1])}</span></div>`; });
-      main.innerHTML = html + '</div>';
+      main.innerHTML = html + '</div>'; bindSeg();
       main.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { region = b.dataset.r; rerender(); });
       main.querySelectorAll('.h19-ev-row').forEach((r) => r.onclick = () => { tab = 'course'; openChap = r.dataset.c; rerender(); window.scrollTo(0, 0); });
     } else if (tab === 'people') {
       main.innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">${H().people.map((p) => `<div class="card h19-person" data-c="${p[4]}"><b>${App.esc(p[0])}</b><div class="small muted">${p[1]} · ${App.esc(p[2])}</div><p class="small" style="margin:6px 0 0">${App.esc(p[3])}</p></div>`).join('')}</div>`;
+      const P2 = people2(); if (P2.length) {
+        const mine = P2.filter((p) => cs['h19:w:' + p[0]]).length;
+        main.insertAdjacentHTML('beforeend', `<div class="card" style="margin-top:16px"><div class="row wrap" style="gap:8px;margin-bottom:10px"><div style="flex:1;min-width:200px"><h3>Autres grands noms</h3><div class="small muted">${P2.length} personnalités, de la plus connue à la moins connue · ${mine} dans vos révisions</div></div><button class="btn" id="p2-add" ${mine >= P2.length ? 'disabled' : ''}>${App.icon('plus', 14)}En apprendre 10</button></div><input type="search" id="p2-q" placeholder="Chercher un nom ou un métier…"><div id="p2-l" class="h19-p2"></div><div class="small faint" style="margin-top:8px">Source : Wikidata (CC0).</div></div>`);
+        const draw = () => { const q = App.normalize(main.querySelector('#p2-q').value); const l = P2.filter((p) => !q || App.normalize(p[1] + ' ' + p[3]).includes(q)); main.querySelector('#p2-l').innerHTML = l.slice(0, q ? 80 : 40).map((p) => `<div class="geo-place"><b>${App.esc(p[1])}</b><span class="small muted">${p[2]} · ${App.esc(p[3])} ${App.reportBtn('Histoire', 'personne:' + p[0], p[1] + ' (' + p[2] + ') : ' + p[3])}</span></div>`).join('') + (l.length > (q ? 80 : 40) ? `<p class="small faint">… et ${l.length - (q ? 80 : 40)} autres : utilisez la recherche.</p>` : ''); };
+        main.querySelector('#p2-q').oninput = draw; draw();
+        main.querySelector('#p2-add').onclick = () => { const t = Date.now(); const add = P2.filter((p) => !cs['h19:w:' + p[0]]).slice(0, 10); S.update('cards', {}, (o) => { const n = Object.assign({}, o); add.forEach((p) => { n['h19:w:' + p[0]] = Object.assign(FSRS.newCard('h19:w:' + p[0]), { due: t }); }); return n; }); App.toast(add.length + ' personnalités ajoutées aux révisions'); rerender(); };
+      }
       main.querySelectorAll('.h19-person').forEach((c) => c.onclick = () => { tab = 'course'; openChap = c.dataset.c; rerender(); window.scrollTo(0, 0); });
     } else if (tab === 'review') {
       if (!Object.keys(cs).length) { main.innerHTML = `<div class="card empty"><div class="big-mark">${App.icon('book', 24)}</div>Lisez un chapitre et touchez « J'ai lu ce chapitre » : ses questions, dates et personnages rejoindront vos révisions.</div>`; return; }
@@ -161,12 +207,13 @@
   }
   function chapterView(main, c, rerender) {
     const isRead = !!read()[c.id];
-    const evs = H().events.filter((e) => e[3] === c.id);
+    const evs = H().events.filter((e) => e[3] === c.id).sort((a, b) => a[0] - b[0]);
     const idx = H().chapters.indexOf(c);
     main.innerHTML = `<button class="btn sm ghost" id="h-back">${App.icon('left', 14)}Chapitres</button>
       <article class="card h19-read" style="--rc:${RC[c.region]}"><div class="small faint">${c.period} · ${c.region}</div><h2>${App.esc(c.title)}</h2>${c.body}
         <div class="h19-keys"><div class="card-title">${App.icon('target', 14)}À retenir</div><ul>${c.keys.map((k) => `<li>${App.esc(k)}</li>`).join('')}</ul></div>
         ${evs.length ? `<div class="card-title" style="margin-top:18px">${App.icon('clock', 14)}Dates du chapitre</div><div class="h19-tl compact">${evs.map((e) => `<div class="h19-ev-row" style="--rc:${RC[e[2]]}"><b>${e[0]}</b><span>${App.esc(e[1])}</span></div>`).join('')}</div>` : ''}
+        <div style="margin-top:10px">${App.reportBtn('Cours d\'histoire', 'h19:' + c.id, c.title)}</div>
         <div class="row wrap" style="gap:8px;margin-top:20px"><button class="btn ${isRead ? '' : 'primary'}" id="h-read">${App.icon('check', 16)}${isRead ? 'Lu — dans vos révisions' : 'J\'ai lu ce chapitre'}</button><button class="btn" id="h-quiz">${App.icon('target', 16)}Quiz du chapitre</button><span class="spacer"></span>
           ${idx < H().chapters.length - 1 ? `<button class="btn ghost" id="h-next">Chapitre suivant ${App.icon('right', 14)}</button>` : ''}</div>
       </article>`;
@@ -190,11 +237,12 @@
     render,
     widget(el) {
       const ev = H().events; if (!ev.length) return;
-      const e = ev[(((App.dayNumber() * 13) % ev.length) + ev.length) % ev.length];
+      const tdy = thisDay().filter((x) => x[2].length < 150); const td = tdy.length ? tdy[new Date().getFullYear() % tdy.length] : null;
+      const e = td ? [td[0], td[2]] : ev[(((App.dayNumber() * 13) % ev.length) + ev.length) % ev.length];
       const due = Object.values(cards()).filter((c) => c.due <= Date.now()).length;
-      el.innerHTML = `<div class="small muted">Il y a ${new Date().getFullYear() - e[0]} ans</div><div style="font-family:var(--font-display);font-size:24px;font-weight:600">${e[0]}</div><div style="margin-top:4px">${App.esc(e[1])}</div>
+      el.innerHTML = `<div class="small muted">${td ? 'Un ' + dm(td[1]) + ', il' : 'Il'} y a ${new Date().getFullYear() - e[0]} ans</div><div style="font-family:var(--font-display);font-size:24px;font-weight:600">${e[0]}</div><div style="margin-top:4px">${App.esc(e[1])}</div>
         <div class="small ${due ? '' : 'faint'}" style="margin-top:10px">${due ? due + ' carte(s) à réviser' : Object.keys(read()).length + ' / ' + H().chapters.length + ' chapitres lus'}</div>`;
     },
-    widgetData() { return { due: Object.values(cards()).filter((c) => c.due <= Date.now()).length, read: Object.keys(read()).length }; },
+    widgetData() { return { dues: Object.values(cards()).map((c) => c.due), due: Object.values(cards()).filter((c) => c.due <= Date.now()).length, read: Object.keys(read()).length }; },
   });
 })();

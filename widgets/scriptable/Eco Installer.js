@@ -8,7 +8,7 @@
    Relancez-le après chaque mise à jour des widgets.
    ===================================================================== */
 const BASE = "https://kayummi-jpg.github.io/ecosysteme/widgets/scriptable/";
-const NAMES = ["Eco Mot du jour", "Eco Calendrier", "Eco Résumé", "Eco Sync"];
+const NAMES = ["Eco Mot du jour", "Eco Calendrier", "Eco Résumé", "Eco Fait du jour", "Eco Pays du jour", "Eco Révisions", "Eco Sync"];
 
 // Les scripts sont enregistrés dans le même dossier que ce script (iCloud ou local)
 let fm = FileManager.local();

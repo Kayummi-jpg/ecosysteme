@@ -58,6 +58,7 @@
       <div class="cl-kicker">Chapitre ${chNum} · ${esc(ch.title)} · ${l.min} min</div>
       <h1>${esc(l.title)}</h1>
       <div class="cl-text">${l.body}</div>
+      ${App.reportBtn('Cours Claude', 'claude:' + key, l.title)}
       <aside class="cl-points"><div class="card-title">À retenir</div><ul>${l.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></aside>
       <section class="cl-quiz"><div class="card-title">Vérifiez</div><div id="cl-q"></div></section>
       <div class="row wrap cl-foot">
@@ -76,7 +77,7 @@
         const ok = +b.dataset.oi === q.a;
         item.querySelectorAll('[data-oi]').forEach((x) => { if (+x.dataset.oi === q.a) x.classList.add('right'); });
         if (!ok) b.classList.add('wrong');
-        const why = item.querySelector('.cl-why'); why.classList.remove('hidden'); why.innerHTML = `<b class="${ok ? 'ok' : 'ko'}">${ok ? 'Exact.' : 'Pas tout à fait.'}</b> ${esc(q.why)}`;
+        const why = item.querySelector('.cl-why'); why.classList.remove('hidden'); why.innerHTML = `<b class="${ok ? 'ok' : 'ko'}">${ok ? 'Exact.' : 'Pas tout à fait.'}</b> ${esc(q.why)}<div>${App.reportBtn('Cours Claude', 'claude', q.q + ' → ' + q.o[q.a] + ' · ' + q.why)}</div>`;
         gradeQuestion(key + '#' + item.dataset.qi, ok ? 3 : 1);
       });
     });
@@ -149,7 +150,7 @@
         const ok = +b.dataset.oi === q.a; if (ok) score++;
         body.querySelectorAll('[data-oi]').forEach((x) => { if (+x.dataset.oi === q.a) x.classList.add('right'); });
         if (!ok) b.classList.add('wrong');
-        const w = body.querySelector('.cl-why'); w.classList.remove('hidden'); w.innerHTML = `<b class="${ok ? 'ok' : 'ko'}">${ok ? 'Exact.' : 'Pas tout à fait.'}</b> ${esc(q.why)}`;
+        const w = body.querySelector('.cl-why'); w.classList.remove('hidden'); w.innerHTML = `<b class="${ok ? 'ok' : 'ko'}">${ok ? 'Exact.' : 'Pas tout à fait.'}</b> ${esc(q.why)}<div>${App.reportBtn('Cours Claude', 'claude', q.q + ' → ' + q.o[q.a] + ' · ' + q.why)}</div>`;
         gradeQuestion(id, ok ? 3 : 1);
         const nx = body.querySelector('#qz-next'); nx.classList.remove('hidden'); nx.querySelector('button').onclick = () => { i++; show(); };
       });
@@ -251,6 +252,6 @@
         <div class="progress" style="margin-bottom:12px"><i style="width:${n / Math.max(1, all.length) * 100}%"></i></div>
         ${nx ? `<a class="row" href="#/claude/lesson/${nx.ch.id}/${nx.l.id}" style="text-decoration:none"><span class="small muted">Suite :</span><b style="flex:1;font-size:14px">${esc(nx.l.title)}</b>${App.icon('right', 16)}</a>` : '<span class="small muted">Parcours terminé.</span>'}`;
     },
-    widgetData() { const all = allLessons(), d = done(); return { done: all.filter((x) => d[x.key]).length, total: all.length, due: dueQuestions().length }; },
+    widgetData() { const all = allLessons(), d = done(); return { done: all.filter((x) => d[x.key]).length, total: all.length, due: dueQuestions().length, dues: questionPool(true).map((x) => qcards()[x.id]).filter(Boolean).map((c) => c.due) }; },
   });
 })();

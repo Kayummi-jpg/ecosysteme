@@ -4,10 +4,13 @@ iOS ne permet pas aux applications web de créer des widgets. L'app gratuite **S
 
 | Script | Rôle | Tailles |
 |---|---|---|
-| `Eco Installer.js` | Installe et met à jour les 4 scripts ci-dessous | — |
+| `Eco Installer.js` | Installe et met à jour les 7 scripts ci-dessous | — |
 | `Eco Mot du jour.js` | Mot **en gras**, traduction, exemple | petite, moyenne, grande, écran verrouillé |
+| `Eco Fait du jour.js` | L'anecdote du jour, la même que dans l'app | petite, moyenne, grande, écran verrouillé |
+| `Eco Pays du jour.js` | Drapeau, capitale, population, langue, monnaie, voisins | petite, moyenne, grande, écran verrouillé |
+| `Eco Révisions.js` | Nombre de cartes à réviser, module par module | petite, moyenne, grande, écran verrouillé |
 | `Eco Calendrier.js` | Date, mini-calendrier, prochains évènements (dashboard + Calendrier iOS) | petite, moyenne, grande, écran verrouillé |
-| `Eco Résumé.js` | Mot du jour + agenda + révisions de langues + record de calcul | moyenne, grande |
+| `Eco Résumé.js` | Mot du jour + agenda + total des révisions + record de calcul | moyenne, grande |
 | `Eco Sync.js` | (pas un widget) transfère vos données du dashboard vers les widgets | — |
 
 ## Installation (une fois, 2 minutes)
@@ -17,9 +20,9 @@ Le plus simple : ouvrez **https://kayummi-jpg.github.io/ecosysteme/widgets/** da
 1. Installez **Scriptable** depuis l'App Store.
 2. Touchez « Copier l'installateur ».
 3. Dans Scriptable : **+** → collez → renommez le script « Eco Installer ».
-4. Touchez **▶** : les 4 scripts s'installent tout seuls.
+4. Touchez **▶** : les 7 scripts s'installent tout seuls.
 
-Pour mettre les widgets à jour plus tard, relancez « Eco Installer ».
+Pour mettre les widgets à jour plus tard, relancez « Eco Installer ». Si votre installateur date d'avant les widgets Fait, Pays et Révisions, recopiez-le d'abord depuis la page.
 
 *Pas besoin d'importer de fichier .js* : l'installateur télécharge lui-même les scripts depuis le site.
 
@@ -31,12 +34,14 @@ Appui long sur l'écran d'accueil → **Modifier** → **Ajouter un widget** →
 
 ## Synchroniser vos évènements et statistiques
 
-Le mot du jour n'a besoin d'aucune synchro. Pour vos évènements, révisions et scores :
+Le mot, le fait et le pays du jour n'ont besoin d'aucune synchro. Pour vos évènements, révisions et scores :
 
 1. Dans l'app sur l'iPhone : **Réglages → « Copier les données pour les widgets »**.
 2. Ouvrez Scriptable et lancez **Eco Sync**.
 
 **Automatiser** (facultatif) : app **Raccourcis** → créez un raccourci « Exécuter le script Eco Sync » et placez-le sur l'écran d'accueil.
+
+`Eco Révisions` reçoit aussi les échéances des 7 prochains jours : son compteur augmente donc tout seul. Il ne peut pas savoir ce que vous avez révisé après la dernière copie.
 
 ## En cas de problème
 

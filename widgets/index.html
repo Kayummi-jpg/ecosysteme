@@ -30,14 +30,14 @@
 <body>
 <main>
   <h1>Widgets iPhone</h1>
-  <p class="sub">Mot du jour, calendrier et résumé sur l'écran d'accueil, avec l'app gratuite <b>Scriptable</b>.</p>
+  <p class="sub">Mot, fait et pays du jour, révisions, calendrier et résumé sur l'écran d'accueil, avec l'app gratuite <b>Scriptable</b>.</p>
 
   <h2>Installation (une seule fois)</h2>
   <ol>
     <li>Installez <a href="https://apps.apple.com/app/scriptable/id1405459188">Scriptable</a> depuis l'App Store.</li>
     <li>Touchez <b>Copier l'installateur</b> ci-dessous.</li>
     <li>Dans Scriptable, touchez <b>+</b> en haut à droite, collez (appui long → Coller), puis touchez le titre « Untitled Script » et renommez-le <b>Eco Installer</b>.</li>
-    <li>Touchez <b>▶</b> en bas à droite. Les 4 scripts s'installent : Eco Mot du jour, Eco Calendrier, Eco Résumé, Eco Sync.</li>
+    <li>Touchez <b>▶</b> en bas à droite. Les 7 scripts s'installent : Eco Mot du jour, Eco Fait du jour, Eco Pays du jour, Eco Révisions, Eco Calendrier, Eco Résumé, Eco Sync.</li>
   </ol>
   <div class="code" id="inst"><div class="bar"><b>Eco Installer</b><button data-copy="inst">Copier l'installateur</button></div><pre>Chargement…</pre></div>
 
@@ -45,22 +45,23 @@
   <ol>
     <li>Appui long sur l'écran d'accueil → <b>Modifier</b> (en haut à gauche) → <b>Ajouter un widget</b>.</li>
     <li>Cherchez <b>Scriptable</b>, choisissez la taille, ajoutez-le.</li>
-    <li>Touchez le widget (toujours en mode modification) → <b>Script</b> → choisissez « Eco Mot du jour », « Eco Calendrier » ou « Eco Résumé ».</li>
+    <li>Touchez le widget (toujours en mode modification) → <b>Script</b> → choisissez le widget voulu (« Eco Révisions », « Eco Fait du jour »…).</li>
   </ol>
   <p class="note">Écran verrouillé : appui long sur l'écran verrouillé → Personnaliser → Écran verrouillé → zone des widgets → Scriptable.</p>
 
   <h2>Vos évènements et révisions</h2>
-  <p>Le mot du jour fonctionne tout seul. Pour afficher vos évènements et révisions : dans l'app, <b>Réglages → Copier les données pour les widgets</b>, puis lancez <b>Eco Sync</b> dans Scriptable.</p>
+  <p>Le mot, le fait et le pays du jour fonctionnent tout seuls. Pour afficher vos évènements et le nombre de cartes à réviser : dans l'app, <b>Réglages → Copier les données pour les widgets</b>, puis lancez <b>Eco Sync</b> dans Scriptable.</p>
+  <p class="note">Le widget des révisions voit arriver les nouvelles échéances pendant 7 jours, mais il ne sait pas ce que vous avez révisé depuis la dernière copie : refaites-la de temps en temps.</p>
 
   <h2>Mise à jour</h2>
-  <p>Relancez simplement <b>Eco Installer</b> : il remplace les scripts par leur dernière version.</p>
+  <p>Relancez simplement <b>Eco Installer</b> : il remplace les scripts par leur dernière version. Vous aviez déjà installé les widgets ? Recopiez d'abord l'installateur ci-dessus (l'ancien ne connaît pas les 3 nouveaux).</p>
 
   <h2>Scripts un par un</h2>
   <p class="note">Seulement si l'installateur ne fonctionne pas : copiez un script, collez-le dans un nouveau script Scriptable et donnez-lui exactement le même nom.</p>
   <div id="list"></div>
 </main>
 <script>
-  const NAMES = ['Eco Mot du jour', 'Eco Calendrier', 'Eco Résumé', 'Eco Sync'];
+  const NAMES = ['Eco Mot du jour', 'Eco Calendrier', 'Eco Résumé', 'Eco Fait du jour', 'Eco Pays du jour', 'Eco Révisions', 'Eco Sync'];
   const texts = {};
   const url = (n) => 'scriptable/' + encodeURIComponent(n) + '.js';
   async function copy(id, btn) {
