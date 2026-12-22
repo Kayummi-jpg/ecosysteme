@@ -245,7 +245,7 @@
         <label class="field ev-rep"><span>Fin de la répétition</span><input type="date" id="ev-until" value="${ev.until || ''}"></label>
         <label class="field"><span>Rappel</span><select id="ev-remind">${reminds.map(([v, l]) => `<option value="${v}" ${v === (ev.remind || 0) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="field full"><span class="small muted" style="font-weight:600">Catégorie</span>
-          <div class="row wrap" id="ev-cats" style="margin-top:6px">${cats().map((c) => `<button type="button" class="chip" data-cat="${c.id}" style="${c.id === ev.cat ? 'outline:2px solid ' + c.color : ''}"><span class="dot" style="background:${c.color}"></span>${App.esc(c.name)}</button>`).join('')}</div></div>
+          <div class="row wrap" id="ev-cats" style="margin-top:6px"></div></div>
         <label class="field full"><span>Notes</span><textarea id="ev-notes" rows="2">${App.esc(ev.notes || '')}</textarea></label>
       </div>
       <div class="row wrap" style="margin-top:16px">
@@ -279,9 +279,15 @@
       picked = d;
     };
     $('#ev-days').onclick = (e) => { const b = e.target.closest('[data-day]'); if (!b) return; const d = +b.dataset.day; days = days.includes(d) ? days.filter((x) => x !== d) : days.concat(d); if (!days.length) days = [d]; m.el.querySelectorAll('[data-day]').forEach((x) => x.classList.toggle('on', days.includes(+x.dataset.day))); };
+    const drawCats = () => {
+      cat = catOf(cat).id;
+      $('#ev-cats').innerHTML = cats().map((c) => `<button type="button" class="chip" data-cat="${App.esc(c.id)}" aria-pressed="${c.id === cat}" style="${c.id === cat ? 'outline:2px solid ' + App.esc(c.color) : ''}"><span class="dot" style="background:${App.esc(c.color)}"></span>${App.esc(c.name)}</button>`).join('')
+        + `<button type="button" class="chip" data-catnew>${App.icon('plus', 14)}Catégorie</button>`;
+    };
+    drawCats();
     $('#ev-cats').onclick = (e) => {
-      const b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat;
-      m.el.querySelectorAll('[data-cat]').forEach((x) => x.style.outline = x.dataset.cat === cat ? '2px solid ' + catOf(cat).color : '');
+      if (e.target.closest('[data-catnew]')) { manageCats((created) => { if (created) cat = created; drawCats(); }); return; }
+      const b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat; drawCats();
     };
     $('#ev-start').onchange = () => { // garde la durée quand on déplace le début
       const s = $('#ev-start').value, e = $('#ev-end').value;
@@ -369,12 +375,67 @@
     m.el.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { if (chosen) return; chosen = true; m.close(); cb(b.dataset.s); });
   }
 
+  /* ================= Catégories : créer, renommer, recolorer, supprimer ================= */
+  // Chaque action est enregistrée tout de suite. onDone(id créé le plus récemment) à la fermeture.
+  function manageCats(onDone) {
+    let created = null, removing = null;
+    const known = (id) => cats().some((c) => c.id === id);
+    const inCat = (e, id) => e.cat === id || (!known(e.cat) && cats()[0].id === id); // catégorie disparue : comptée dans la première
+    const taken = (name, but) => cats().some((c) => c.id !== but && App.normalize(c.name) === App.normalize(name));
+    const nEv = (n) => n + ' évènement' + (n > 1 ? 's' : '');
+    const m = App.modal('Catégories de l\'agenda', `
+      <form class="cat-row cat-new" id="mc-new"><input type="color" id="mc-color" aria-label="Couleur de la nouvelle catégorie"><input type="text" id="mc-name" maxlength="40" placeholder="Nouvelle catégorie" aria-label="Nom de la nouvelle catégorie" autocomplete="off"><button class="btn primary sm" type="submit">${App.icon('plus', 14)}Créer</button></form>
+      <div id="mc-list"></div>
+      <p class="small muted" style="margin:10px 0 0">Touchez la couleur ou le nom pour les modifier : c'est enregistré aussitôt.</p>
+      <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn" data-close>Terminé</button></div>`, { onClose: () => { if (onDone) onDone(created && known(created) ? created : null); } });
+    const $ = (s) => m.el.querySelector(s);
+    const freeColor = () => App.ACCENTS.find((a) => !cats().some((c) => c.color === a)) || App.ACCENTS[cats().length % App.ACCENTS.length];
+    const draw = () => {
+      const list = cats(), evs = events();
+      $('#mc-list').innerHTML = list.map((c) => {
+        const n = evs.filter((e) => inCat(e, c.id)).length, id = App.esc(c.id);
+        if (removing === c.id) return `<div class="cat-del"><p>Supprimer « ${App.esc(c.name)} » ?${n ? ' ' + nEv(n) + ' à déplacer vers :' : ''}</p>
+          <div class="row wrap">${n ? `<select id="mc-to" aria-label="Déplacer vers">${list.filter((x) => x.id !== c.id).map((x) => `<option value="${App.esc(x.id)}">${App.esc(x.name)}</option>`).join('')}</select>` : ''}<span class="spacer"></span><button class="btn sm" data-mno>Annuler</button><button class="btn sm danger" data-myes="${id}">Supprimer</button></div></div>`;
+        return `<div class="cat-row"><input type="color" value="${App.esc(c.color)}" data-mc="${id}" aria-label="Couleur de ${App.esc(c.name)}"><input type="text" value="${App.esc(c.name)}" maxlength="40" data-mn="${id}" aria-label="Nom de la catégorie"><span class="small faint cat-n" title="${nEv(n)}">${n}</span><button class="icon-btn" data-md="${id}" aria-label="Supprimer ${App.esc(c.name)}" title="Supprimer">${App.icon('trash', 16)}</button></div>`;
+      }).join('');
+    };
+    const patch = (id, o) => S.set('categories', cats().map((c) => c.id === id ? Object.assign({}, c, o) : c));
+    $('#mc-color').value = freeColor(); draw();
+    $('#mc-new').onsubmit = (e) => {
+      e.preventDefault();
+      const name = $('#mc-name').value.trim(); if (!name) { $('#mc-name').focus(); return App.toast('Donnez un nom à la catégorie'); }
+      if (taken(name)) return App.toast('« ' + name + ' » existe déjà');
+      created = App.uid(); S.set('categories', cats().concat({ id: created, name, color: $('#mc-color').value }));
+      $('#mc-name').value = ''; $('#mc-color').value = freeColor(); draw(); App.toast('Catégorie « ' + name + ' » créée');
+    };
+    $('#mc-list').addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.dataset.mc) patch(t.dataset.mc, { color: t.value });
+      if (t.dataset.mn) {
+        const id = t.dataset.mn, old = catOf(id).name, name = t.value.trim();
+        if (!name || taken(name, id)) { t.value = old; App.toast(name ? '« ' + name + ' » existe déjà' : 'Le nom ne peut pas être vide'); return; }
+        t.value = name; patch(id, { name });
+      }
+    });
+    $('#mc-list').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.mn) e.target.blur(); });
+    $('#mc-list').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.md) { if (cats().length < 2) return App.toast('Gardez au moins une catégorie'); removing = b.dataset.md; draw(); }
+      else if ('mno' in b.dataset) { removing = null; draw(); }
+      else if (b.dataset.myes) {
+        const id = b.dataset.myes, name = catOf(id).name, to = $('#mc-to') && $('#mc-to').value;
+        if (to) S.set('events', events().map((x) => inCat(x, id) ? Object.assign({}, x, { cat: to }) : x));
+        const rest = cats().filter((c) => c.id !== id); S.set('categories', rest);
+        const p = prefs(); savePrefs({ hidden: (p.hidden || []).filter((h) => h !== id), defaultCat: p.defaultCat === id ? (to || rest[0].id) : p.defaultCat });
+        removing = null; draw(); App.toast('Catégorie « ' + name + ' » supprimée');
+      }
+    });
+  }
+
   /* ================= Personnalisation ================= */
   function customize(onDone) {
     const p = prefs();
     const hours = Array.from({ length: 25 }, (_, i) => i);
-    let list = cats().map((c) => Object.assign({}, c)); // brouillon : rien n'est écrit avant « Enregistrer »
-    const catRows = () => list.map((c, i) => `<div class="cat-row"><input type="color" value="${c.color}" data-ci="${i}"><input type="text" value="${App.esc(c.name)}" data-cn="${i}"><button class="icon-btn" data-cd="${i}" aria-label="Supprimer">${App.icon('trash', 16)}</button></div>`).join('');
     const notif = 'Notification' in window ? Notification.permission : 'unsupported';
     const m = App.modal('Personnaliser le calendrier', `
       <h3 style="margin-top:0">Affichage</h3>
@@ -394,25 +455,15 @@
         <div class="field"><span>Notifications</span><div class="small muted">${notif === 'granted' ? 'Autorisées ✓' : notif === 'denied' ? 'Refusées dans le navigateur' : notif === 'unsupported' ? 'Non prises en charge ici' : `<button class="btn sm" id="p-notif">Autoriser</button>`}</div></div>
       </div>
       <p class="small muted" style="margin:6px 0 0">Les rappels s'affichent quand l'app est ouverte (ou en arrière-plan récent). Sur iPhone, installez l'app sur l'écran d'accueil pour recevoir les notifications.</p>
-      <h3 style="margin-top:18px">Catégories & couleurs</h3>
-      <div id="p-cats">${catRows()}</div>
-      <button class="btn sm" id="p-addcat" style="margin-top:8px">${App.icon('plus', 14)}Ajouter une catégorie</button>
+      <button class="btn sm" id="p-cats" style="margin-top:14px">${App.icon('filter', 14)}Gérer les catégories</button>
       <div class="row" style="margin-top:18px"><span class="spacer"></span><button class="btn primary" id="p-save">Enregistrer</button></div>`);
     const $ = (s) => m.el.querySelector(s);
-    const bind = () => {
-      m.el.querySelectorAll('[data-ci]').forEach((x) => x.oninput = () => list[x.dataset.ci].color = x.value);
-      m.el.querySelectorAll('[data-cn]').forEach((x) => x.oninput = () => list[x.dataset.cn].name = x.value);
-      m.el.querySelectorAll('[data-cd]').forEach((x) => x.onclick = () => { if (list.length > 1) { list.splice(+x.dataset.cd, 1); redraw(); } });
-    };
-    const redraw = () => { $('#p-cats').innerHTML = catRows(); bind(); };
-    bind();
-    $('#p-addcat').onclick = () => { list.push({ id: App.uid(), name: 'Nouvelle', color: App.ACCENTS[list.length % App.ACCENTS.length] }); redraw(); };
+    $('#p-cats').onclick = () => manageCats(() => { const sel = $('#p-dc'), v = sel.value; sel.innerHTML = cats().map((c) => `<option value="${App.esc(c.id)}">${App.esc(c.name)}</option>`).join(''); sel.value = catOf(v).id; if (onDone) onDone(); });
     const nb = $('#p-notif'); if (nb) nb.onclick = () => Notification.requestPermission().then((r) => { nb.replaceWith(document.createTextNode(r === 'granted' ? 'Autorisées ✓' : 'Refusées')); });
     $('#p-save').onclick = () => {
       let ds = +$('#p-ds').value, de = +$('#p-de').value; if (de <= ds) de = Math.min(24, ds + 1);
       savePrefs({ dayStart: ds, dayEnd: de, weekStart: +$('#p-ws').value, hourHeight: +$('#p-hh').value, showWeekNumbers: $('#p-wn').checked, holidays: $('#p-hol').checked,
         defaultDuration: +$('#p-dur').value, defaultCat: $('#p-dc').value, defaultRemind: +$('#p-rm').value });
-      const kept = list.filter((c) => c.name.trim()); if (kept.length) S.set('categories', kept);
       m.close(); onDone && onDone();
     };
   }
@@ -581,6 +632,7 @@
         <button class="icon-btn" id="c-next" aria-label="Suivant">${App.icon('right')}</button></div>` : ''}
         <span class="spacer"></span>
         <div class="seg" id="c-view">${[['month', 'Mois'], ['week', 'Semaine'], ['day', 'Jour'], ['list', 'Liste']].map(([v, l]) => `<button data-v="${v}" class="${v === view ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <button class="btn sm" data-cats>${App.icon('filter', 15)}Catégories</button>
         <button class="icon-btn" id="c-custom" aria-label="Personnaliser" title="Personnaliser">${App.icon('settings')}</button>
         <button class="btn primary sm" id="c-add">${App.icon('plus', 16)}Nouveau</button>
       </div>
@@ -590,6 +642,7 @@
           <div class="card flat"><div class="card-title">${App.icon('clock', 15)}À venir</div><div id="c-agenda"></div></div>
           <div class="card flat"><div class="card-title">${App.icon('filter', 15)}Catégories</div>
             ${cats().map((c) => `<button class="cat-toggle ${(p.hidden || []).includes(c.id) ? 'off' : ''}" data-tog="${c.id}"><span class="dot" style="background:${c.color}"></span>${App.esc(c.name)}<span class="spacer"></span><span class="small faint">${(p.hidden || []).includes(c.id) ? 'masqué' : ''}</span></button>`).join('')}
+            <button class="btn sm" data-cats style="margin-top:8px">${App.icon('edit', 14)}Créer, modifier, supprimer</button>
             <div class="row wrap" style="margin-top:12px"><button class="btn sm" id="c-ics">${App.icon('download', 14)}Exporter .ics</button><button class="btn sm" id="c-imp">${App.icon('upload', 14)}Importer .ics</button></div></div>
         </aside></div>`;
     const rerender = () => render(el);
@@ -603,6 +656,7 @@
     $('#c-view').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; savePrefs({ view }); rerender(); };
     $('#c-add').onclick = () => editEvent(null, App.dateKey(view === 'month' || view === 'list' ? new Date() : cursor), null, rerender);
     $('#c-custom').onclick = () => customize(rerender);
+    el.querySelectorAll('[data-cats]').forEach((b) => b.onclick = () => manageCats(rerender));
     $('#c-ics').onclick = exportIcs;
     $('#c-imp').onclick = () => importIcs(rerender);
     el.querySelectorAll('[data-tog]').forEach((b) => b.onclick = () => { const h = new Set(prefs().hidden || []); h.has(b.dataset.tog) ? h.delete(b.dataset.tog) : h.add(b.dataset.tog); savePrefs({ hidden: [...h] }); rerender(); });

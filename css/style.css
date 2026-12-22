@@ -856,3 +856,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .cl-chap, .fc-main, .card { min-width: 0; }
 .fc-ring { max-width: 100%; }
 #view { overflow-x: clip; } /* jamais de défilement horizontal de la page */
+.cat-row input[type=text] { flex: 1; min-width: 0; }
+.cat-new { padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.cat-n { min-width: 22px; text-align: right; }
+.cat-del { padding: 12px; margin: 6px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--card2); }
+.cat-del p { margin: 0 0 10px; }
+.cat-del select { flex: 1 1 100%; }
