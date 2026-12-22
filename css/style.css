@@ -859,7 +859,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .cal-allday > div:last-child { border-right: 0; }
 .cal-frame { position: relative; }
 .cal-scroll { height: clamp(320px, calc(100dvh - 250px), 820px); overflow-y: auto; }
-.cal-body { height: calc(var(--h) * 24); }
+.cal-body { height: calc(var(--h) * 24); overflow: clip; }
 .cal-hours { border-right: 1px solid var(--line); }
 .cal-hour { font-size: 11px; color: var(--faint); text-align: right; padding-right: 8px; font-variant-numeric: tabular-nums; }
 .cal-hours .cal-hour { height: var(--h); transform: translateY(-7px); }
@@ -880,6 +880,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .cal-block.thin { display: flex; gap: 6px; align-items: center; padding-block: 0; }
 .cal-block.thin span { white-space: nowrap; flex: none; }
 .cal-block.short span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-block.to { border-bottom-left-radius: 0; border-bottom-right-radius: 0; } .cal-block.from { border-top-left-radius: 0; border-top-right-radius: 0; }
+.cal-block.from b::before { content: "↳ "; opacity: .6; }
+.ev-next { display: none; font-style: normal; color: var(--accent); } .ev-next.on { display: inline; animation: rise .2s var(--ease); }
 .cal-block.dragging { opacity: .92; box-shadow: 0 14px 28px -10px rgba(0,0,0,.45); z-index: 6; cursor: grabbing; }
 .cal-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
 .cal-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--bad); z-index: 2; pointer-events: none; transition: top .6s var(--ease); }

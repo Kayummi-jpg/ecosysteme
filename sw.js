@@ -4,7 +4,7 @@
      copie : aucun réseau attendu à l'ouverture.
    - ⚠ Après toute modification publiée, augmentez VERSION, sinon les appareils gardent l'ancienne.
    - Sur l'ordinateur de développement (localhost), le réseau passe d'abord. */
-const VERSION = 'eco-v11';
+const VERSION = 'eco-v12';
 const EXTERNAL = ['flagcdn.com', 'cdn.jsdelivr.net'];
 const DEV = ['localhost', '127.0.0.1'].includes(location.hostname);
 const keep = (cache, req, res) => { if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone()).catch(() => {}); return res; };

@@ -9,7 +9,8 @@
    - Import / export .ics (Calendrier iOS, Google, Outlook)
    - Sources externes : d'autres modules (Tâches…) peuvent afficher leurs éléments via App.calendarSources
    Format d'un évènement : { id, title, date, endDate?, start, end, allDay, cat, loc?, notes, remind?,
-     repeat, interval?, days?[0-6], nth?, until?, exceptions?[] } */
+     repeat, interval?, days?[0-6], nth?, until?, exceptions?[] }
+   Une fin plus petite que le début (22:00 → 02:00) veut dire « le lendemain ». */
 (function () {
   const S = App.store('calendar');
   const DEFAULT_CATS = [
@@ -91,6 +92,11 @@
     for (let k = 0; k <= span; k++) { const s = addDays(d, -k); if (startsOn(ev, s)) return s; }
     return null;
   }
+  /* Heure de fin plus petite que le début : l'évènement se termine le lendemain (22:00 → 02:00) */
+  const DAY = 24 * 60;
+  const clock = (min) => fromMin(((min % DAY) + DAY) % DAY); // heure lue sur l'horloge, même après minuit
+  const crosses = (ev) => !ev.allDay && !!ev.end && toMin(ev.end) < toMin(ev.start);
+  const lasts = (ev) => ev.end ? toMin(ev.end) - toMin(ev.start) + (crosses(ev) ? DAY : 0) : 60; // durée en minutes
   const occursOn = (ev, day) => !!occurrenceOn(ev, day);
   function describeRepeat(ev) {
     if (!ev.repeat || ev.repeat === 'none') return '';
@@ -143,6 +149,8 @@
     return out.filter((e) => !hidden.includes(e.cat))
       .sort((a, b) => (b.allDay ? 1 : 0) - (a.allDay ? 1 : 0) || toMin(a.start) - toMin(b.start));
   }
+  /** Évènements commencés la veille qui se terminent ce jour-là, après minuit */
+  const tailsOn = (day) => eventsOn(addDays(day, -1)).filter((e) => crosses(e) && toMin(e.end) > 0);
   /** Éléments fournis par d'autres modules (ex. tâches avec échéance) */
   function sourceItemsOn(day) {
     const out = [];
@@ -153,7 +161,8 @@
     const out = []; const today = new Date();
     for (let i = 0; i < days; i++) { const d = addDays(today, i); eventsOn(d).forEach((ev) => out.push({ ev, day: d })); }
     const nowMin = today.getHours() * 60 + today.getMinutes();
-    return out.filter((o) => !(sameDay(o.day, today) && !o.ev.allDay && toMin(o.ev.end || o.ev.start) < nowMin));
+    const running = tailsOn(today).filter((ev) => toMin(ev.end) >= nowMin).map((ev) => ({ ev, day: addDays(today, -1) }));
+    return running.concat(out.filter((o) => !(sameDay(o.day, today) && !o.ev.allDay && !crosses(o.ev) && toMin(o.ev.end || o.ev.start) < nowMin)));
   }
   const timeLabel = (ev) => ev.allDay ? (ev.endDate ? 'Jusqu\'au ' + App.frDate(App.parseKey(ev.endDate), { day: 'numeric', month: 'short' }) : 'Journée') : ev.start + (ev.end ? ' – ' + ev.end : '');
   let fresh = null; // évènement qui vient d'être enregistré : mis en valeur au prochain affichage
@@ -164,10 +173,6 @@
   const endBefore = (id, day) => patchEvent(id, () => ({ until: App.dateKey(addDays(App.parseKey(day), -1)) }));
   /** Retire d'une copie tout ce qui concerne la répétition. */
   const asSingle = (o) => { ['exceptions', 'until', 'interval', 'days', 'nth'].forEach((k) => delete o[k]); return o; };
-  const overnight = (ev) => {
-    if (ev.end && toMin(ev.end) < toMin(ev.start)) { ev.end = '23:59'; App.toast('Fin après minuit : heure de fin enregistrée à 23:59', 4000); }
-    return ev;
-  };
 
   /* ================= Saisie rapide en français ================= */
   function parseQuick(text, opts) {
@@ -231,7 +236,7 @@
   /** Évènement créé par l'ajout rapide. */
   function quickEvent(r) {
     const p = prefs();
-    return overnight({ id: App.uid(), title: r.title, date: r.date || App.dateKey(), start: r.start || '09:00', end: r.end || (r.start ? fromMin(toMin(r.start) + p.defaultDuration) : ''), allDay: !r.start, cat: r.cat || (p.defaultCat && cats().some((c) => c.id === p.defaultCat) ? p.defaultCat : cats()[0].id), repeat: 'none', notes: '', loc: r.loc, remind: p.defaultRemind || 0 });
+    return ({ id: App.uid(), title: r.title, date: r.date || App.dateKey(), start: r.start || '09:00', end: r.end && r.end !== r.start ? r.end : (r.start ? clock(toMin(r.start) + p.defaultDuration) : ''), allDay: !r.start, cat: r.cat || (p.defaultCat && cats().some((c) => c.id === p.defaultCat) ? p.defaultCat : cats()[0].id), repeat: 'none', notes: '', loc: r.loc, remind: p.defaultRemind || 0 });
   }
 
   /* ================= Éditeur d'évènement ================= */
@@ -242,7 +247,7 @@
     // clic sur le 2e jour d'une occurrence de plusieurs jours : remonter à son début
     if (isSeries) { const o = occurrenceOn(existing, App.parseKey(occDate)); if (o) occDate = App.dateKey(o); }
     const ev = existing ? Object.assign({}, existing) : Object.assign({ id: App.uid(), title: '', date: presetDate || App.dateKey(), start: presetStart || '09:00', end: '', allDay: false, cat: (p.defaultCat && cats().some((c) => c.id === p.defaultCat)) ? p.defaultCat : cats()[0].id, repeat: 'none', notes: '', loc: '', remind: p.defaultRemind || 0 }, presets || {});
-    if (!existing && !ev.end && !ev.allDay) ev.end = fromMin(toMin(ev.start) + p.defaultDuration);
+    if (!existing && !ev.end && !ev.allDay) ev.end = clock(toMin(ev.start) + p.defaultDuration);
     // Pour une occurrence d'une série, on affiche la date de cette occurrence
     const shownDate = isSeries ? occDate : ev.date;
     const shownEndDate = ev.endDate ? App.dateKey(addDays(App.parseKey(shownDate), spanDays(ev))) : '';
@@ -260,7 +265,7 @@
         <label class="field ev-multi"><span>Jusqu'au (plusieurs jours)</span><input type="date" id="ev-enddate" value="${shownEndDate}"></label>
         <label class="field full row"><input type="checkbox" id="ev-allday" ${ev.allDay ? 'checked' : ''}> Toute la journée</label>
         <label class="field ev-t"><span>Début</span><input type="time" id="ev-start" value="${ev.start || ''}"></label>
-        <label class="field ev-t"><span>Fin</span><input type="time" id="ev-end" value="${ev.end || ''}"></label>
+        <label class="field ev-t"><span>Fin <i class="ev-next" id="ev-next">le lendemain</i></span><input type="time" id="ev-end" value="${ev.end || ''}"></label>
         <label class="field full"><span>Lieu</span><input type="text" id="ev-loc" value="${App.esc(ev.loc || '')}" placeholder="Adresse, salle, lien visio…"></label>
         <label class="field"><span>Répéter</span><select id="ev-repeat">${Object.entries(REPEAT).map(([k, v]) => `<option value="${k}" ${k === (ev.repeat || 'none') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label class="field ev-rep ev-iv"><span>Intervalle</span><div class="row"><span class="small">Tous les</span><input type="number" id="ev-interval" min="1" max="99" value="${ev.interval || 1}" style="width:70px"><span class="small" id="ev-unit"></span></div></label>
@@ -313,11 +318,13 @@
       if (e.target.closest('[data-catnew]')) { manageCats((created) => { if (created) cat = created; drawCats(); }); return; }
       const b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat; drawCats();
     };
+    const nextDay = () => $('#ev-next').classList.toggle('on', crosses({ start: $('#ev-start').value, end: $('#ev-end').value }));
     $('#ev-start').onchange = () => { // garde la durée quand on déplace le début
       const s = $('#ev-start').value, e = $('#ev-end').value;
-      const dur = toMin(e) - toMin(ev.start); if (s && e && dur > 0) $('#ev-end').value = fromMin(toMin(s) + dur);
-      ev.start = s;
+      if (s && e && ev.start && e !== ev.start) $('#ev-end').value = clock(toMin(s) + lasts({ start: ev.start, end: e }));
+      if (s) ev.start = s; nextDay();
     };
+    $('#ev-end').oninput = nextDay; nextDay();
     setTimeout(() => $('#ev-title').focus(), 50);
     const collect = () => {
       const title = $('#ev-title').value.trim();
@@ -338,7 +345,7 @@
       }
       if (upd.end && toMin(upd.end) === toMin(upd.start)) upd.end = '';
       Object.keys(upd).forEach((k) => upd[k] === undefined && delete upd[k]);
-      return overnight(upd);
+      return upd;
     };
     const done = () => { m.close(); onDone && onDone(); };
     $('#ev-save').onclick = () => {
@@ -500,7 +507,7 @@
     events().forEach((e) => {
       lines.push('BEGIN:VEVENT', 'UID:' + e.id + '@ecosysteme', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', 'SUMMARY:' + escI(e.title));
       if (e.allDay) lines.push('DTSTART;VALUE=DATE:' + fmt(e.date), 'DTEND;VALUE=DATE:' + fmt(App.dateKey(addDays(App.parseKey(e.endDate || e.date), 1))));
-      else lines.push('DTSTART:' + fmt(e.date, e.start), 'DTEND:' + fmt(e.date, e.end || fromMin(toMin(e.start) + 60)));
+      else lines.push('DTSTART:' + fmt(e.date, e.start), 'DTEND:' + fmt(toMin(e.start) + lasts(e) >= DAY ? App.dateKey(addDays(App.parseKey(e.date), 1)) : e.date, clock(toMin(e.start) + lasts(e))));
       if (e.repeat && e.repeat !== 'none') {
         const start = App.parseKey(e.date);
         let r = e.repeat === 'weekdays' ? 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' : 'FREQ=' + { daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY', yearly: 'YEARLY' }[e.repeat];
@@ -572,7 +579,8 @@
         let d = App.parseKey(e.date);
         for (let i = 0, n = 0; i < 40000 && n < e._count; i++, d = addDays(d, 1)) if (startsOn(rule, d)) { n++; e.until = App.dateKey(d); }
       }
-      if (!e.allDay && e._endDate > e.date) e.end = '23:59';
+      // fin le lendemain : gardée si l'évènement dure moins de 24 h, sinon coupé à 23:59
+      if (!e.allDay && e._endDate > e.date && !(e._endDate === App.dateKey(addDays(App.parseKey(e.date), 1)) && toMin(e.end) < toMin(e.start))) e.end = '23:59';
       const clean = e.uid ? e.uid.replace(/@ecosysteme$/, '').replace(/[^\w-]/g, '') : App.uid();
       const own = e.uid && /@ecosysteme$/.test(e.uid); // réimport de notre propre export : même identifiant
       const suffix = e.recur ? '-' + e.recur : '';
@@ -720,7 +728,7 @@
     return s.getMonth() === e.getMonth() ? s.getDate() + ' – ' + App.frDate(e, { day: 'numeric', month: 'long', year })
       : App.frDate(s, { day: 'numeric', month: 'short' }) + ' – ' + App.frDate(e, { day: 'numeric', month: 'short', year });
   }
-  const dayLabel = (d) => sameDay(d, new Date()) ? 'Aujourd\'hui' : sameDay(d, addDays(new Date(), 1)) ? 'Demain' : App.frDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
+  const dayLabel = (d) => dn(d) < dn(new Date()) ? 'En cours' : sameDay(d, new Date()) ? 'Aujourd\'hui' : sameDay(d, addDays(new Date(), 1)) ? 'Demain' : App.frDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
 
   function renderAgenda(box, days, rerender) {
     const list = upcoming(days).slice(0, 12);
@@ -784,11 +792,11 @@
       } else {
         const today = new Date();
         for (let i = 0; i < span; i++) {
-          const d = addDays(today, i); const evs = eventsOn(d); const hol = holidayOn(d); const src = sourceItemsOn(d);
+          const d = addDays(today, i), late = i ? [] : tailsOn(d), evs = late.concat(eventsOn(d)); const hol = holidayOn(d); const src = sourceItemsOn(d);
           if (!evs.length && !hol && !src.length) continue;
           html += `<div class="cal-list-day ${i === 0 ? 'today' : ''}"><div class="cal-list-date"><b>${d.getDate()}</b><span>${DOW[d.getDay()]} ${App.frDate(d, { month: 'short' })}</span></div><div style="flex:1">
             ${hol ? `<div class="cal-hol" style="margin-bottom:4px">${App.esc(hol)}</div>` : ''}
-            ${evs.map((e) => `<div class="agenda-item" data-ev="${e.id}" data-d="${App.dateKey(d)}" style="--c:${catOf(e.cat).color}"><div class="agenda-bar"></div><div><div class="agenda-time">${timeLabel(e)}${e.repeat && e.repeat !== 'none' ? ' · ' + App.icon('repeat', 12) : ''}</div><div style="font-weight:600">${App.esc(e.title)}</div>${e.loc ? `<div class="small muted">${App.esc(e.loc)}</div>` : ''}</div></div>`).join('')}
+            ${evs.map((e, k) => `<div class="agenda-item" data-ev="${e.id}" data-d="${App.dateKey(k < late.length ? addDays(d, -1) : d)}" style="--c:${catOf(e.cat).color}"><div class="agenda-bar"></div><div><div class="agenda-time">${timeLabel(e)}${e.repeat && e.repeat !== 'none' ? ' · ' + App.icon('repeat', 12) : ''}</div><div style="font-weight:600">${App.esc(e.title)}</div>${e.loc ? `<div class="small muted">${App.esc(e.loc)}</div>` : ''}</div></div>`).join('')}
             ${src.map((t, k) => `<div class="agenda-item" data-src="${k}" data-d="${App.dateKey(d)}" style="--c:${t.color || 'var(--muted)'}"><div class="agenda-bar" style="opacity:.6"></div><div><div class="agenda-time">${App.esc(t.kind || 'tâche')}</div><div class="${t.done ? 'faint' : ''}" style="${t.done ? 'text-decoration:line-through' : ''}">${App.esc(t.title)}</div></div></div>`).join('')}
           </div></div>`;
         }
@@ -805,19 +813,18 @@
   }
 
   /** Place les évènements d'une journée : ceux qui se chevauchent se partagent la largeur, les autres la gardent en entier. */
-  function layoutDay(evs) {
+  function layoutDay(evs, tails) {
     const out = []; let group = [], lanes = [], until = -1;
     const close = () => { group.forEach((o) => { o.n = lanes.length; }); group = []; lanes = []; until = -1; };
-    evs.forEach((e) => {
-      const s = toMin(e.start), f = Math.min(DAY, Math.max(s + 30, e.end ? toMin(e.end) : s + 60));
+    tails.map((e) => [e, true]).concat(evs.map((e) => [e, false])).forEach(([e, tail]) => {
+      const s = tail ? 0 : toMin(e.start), f = Math.min(DAY, Math.max(s + 30, tail ? toMin(e.end) : s + lasts(e)));
       if (s >= until) close();
       let lane = lanes.findIndex((le) => le <= s); if (lane < 0) lane = lanes.length;
       lanes[lane] = f; until = Math.max(until, f);
-      const o = { e, s, f, lane }; group.push(o); out.push(o);
+      const o = { e, s, f, lane, tail }; group.push(o); out.push(o);
     });
     close(); return out;
   }
-  const DAY = 24 * 60;
 
   /** Vues semaine et jour : toujours de minuit à minuit, ouvertes à l'heure utile. */
   function renderTimeGrid(box, nDays, rerender) {
@@ -825,15 +832,16 @@
     const first = nDays === 7 ? startOfWeek(cursor) : midnight(cursor);
     const days = Array.from({ length: nDays }, (_, i) => addDays(first, i));
     const today = new Date(), nowMin = () => { const t = new Date(); return t.getHours() * 60 + t.getMinutes(); };
-    const info = days.map((d) => { const all = eventsOn(d); return { d, key: App.dateKey(d), today: sameDay(d, today), hol: holidayOn(d), full: all.filter((e) => e.allDay), placed: layoutDay(all.filter((e) => !e.allDay)), src: sourceItemsOn(d) }; });
+    const info = days.map((d) => { const all = eventsOn(d); return { d, key: App.dateKey(d), today: sameDay(d, today), hol: holidayOn(d), full: all.filter((e) => e.allDay), placed: layoutDay(all.filter((e) => !e.allDay), tailsOn(d)), src: sourceItemsOn(d) }; });
     const spots = []; // haut et bas de chaque bloc, pour signaler ceux qui sont hors de l'écran
 
     const head = info.map((o) => `<div data-d="${o.key}" class="${o.today ? 'today' : ''} ${isWeekend(o.d) ? 'we' : ''}">${DOW[o.d.getDay()]}<b>${o.d.getDate()}</b></div>`).join('');
     const allDay = info.map((o) => `<div>${o.hol ? `<div class="cal-hol">${App.esc(o.hol)}</div>` : ''}${o.full.map((e) => `<div class="cal-ev" data-ev="${e.id}" data-d="${o.key}" style="--c:${catOf(e.cat).color}">${App.esc(e.title)}</div>`).join('')}${o.src.map((t, k) => `<div class="cal-ev src ${t.done ? 'done' : ''}" data-src="${k}" data-d="${o.key}" style="--c:${t.color || 'var(--muted)'}">${App.esc(t.title)}</div>`).join('')}</div>`).join('');
     const hours = Array.from({ length: 24 }, (_, h) => `<div class="cal-hour">${App.pad(h)}:00</div>`).join('');
-    const cols = info.map((o) => `<div class="cal-col ${o.today ? 'today' : ''} ${isWeekend(o.d) ? 'we' : ''}" data-d="${o.key}">${o.placed.map(({ e, s, f, lane, n }) => {
+    const cols = info.map((o) => `<div class="cal-col ${o.today ? 'today' : ''} ${isWeekend(o.d) ? 'we' : ''}" data-d="${o.key}">${o.placed.map(({ e, s, f, lane, n, tail }) => {
+      const over = !tail && crosses(e) && toMin(e.end) > 0; // continue le lendemain
       const h = Math.max(20, px(f - s) - 2), top = Math.min(px(s), px(DAY) - h); spots.push([top, top + h]);
-      return `<div class="cal-block ${h < 38 ? 'thin' : h < 62 ? 'short' : ''}" data-ev="${e.id}" data-d="${o.key}" title="${App.esc(e.title)}" style="--c:${catOf(e.cat).color};top:${top}px;height:${h}px;left:calc(${lane / n * 100}% + 3px);width:calc(${100 / n}% - 6px);right:auto"><b>${App.esc(e.title)}</b><span>${timeLabel(e).replace(' – ', '–')}${e.loc ? ' · ' + App.esc(e.loc) : ''}</span><i class="cal-resize" aria-hidden="true"></i></div>`;
+      return `<div class="cal-block ${h < 38 ? 'thin' : h < 62 ? 'short' : ''} ${tail ? 'from' : over ? 'to' : ''}" data-ev="${e.id}" data-d="${tail ? App.dateKey(addDays(o.d, -1)) : o.key}" title="${App.esc(e.title)}" style="--c:${catOf(e.cat).color};top:${top}px;height:${h}px;left:calc(${lane / n * 100}% + 3px);width:calc(${100 / n}% - 6px);right:auto"><b>${App.esc(e.title)}</b><span>${timeLabel(e).replace(' – ', '–')}${e.loc ? ' · ' + App.esc(e.loc) : ''}</span>${over ? '' : '<i class="cal-resize" aria-hidden="true"></i>'}</div>`;
     }).join('')}${o.today ? `<div class="cal-now" style="top:${px(nowMin())}px"></div>` : ''}</div>`).join('');
 
     box.innerHTML = `<div class="cal-week ${nDays === 1 ? 'cal-day' : ''}" style="--h:${H}px;--n:${nDays}">
@@ -885,20 +893,24 @@
       const ev = events().find((x) => x.id === blk.dataset.ev); if (!ev) return;
       const resize = e.target.classList.contains('cal-resize'), label = blk.querySelector('span');
       const x0 = e.clientX, y0 = e.clientY, sc0 = scroller.scrollTop, css0 = blk.style.cssText, text0 = label.textContent;
-      const top0 = parseFloat(blk.style.top), h0 = parseFloat(blk.style.height);
-      const colW = blk.parentElement.getBoundingClientRect().width, di0 = days.findIndex((d) => App.dateKey(d) === blk.dataset.d);
-      const s0 = toMin(ev.start), e0 = Math.max(s0 + 15, ev.end ? toMin(ev.end) : s0 + 60);
-      const room = Math.max(0, Math.floor((DAY - e0) / 15) * 15); // place restante avant minuit
+      const col = blk.parentElement, colW = col.getBoundingClientRect().width, di0 = days.findIndex((d) => App.dateKey(d) === col.dataset.d);
+      const s0 = toMin(ev.start), dur = Math.max(15, lasts(ev)), off = blk.classList.contains('from') ? -DAY : 0; // « from » : suite d'un évènement de la veille
+      // Déplacer : le début reste dans sa journée, la fin peut passer minuit. Allonger : jusqu'au bas de la colonne, moins de 24 h
+      const snap = (m) => Math.floor(m / 15) * 15;
+      const lo = resize ? Math.max(15, -off - s0) - dur : -s0;
+      const hi = Math.max(0, resize ? snap(Math.min(DAY - off - s0, DAY - 15) - dur) : snap(DAY - 1 - s0));
       let moved = false, dMin = 0, dDay = 0, last = e, loop = 0, armed = e.pointerType === 'mouse';
       // Sur écran tactile, il faut un appui maintenu (300 ms) pour déplacer, sinon on fait défiler
       const timer = armed ? 0 : setTimeout(() => { armed = armedTouch = true; blk.classList.add('dragging'); if (navigator.vibrate) navigator.vibrate(10); }, 300);
       const place = () => {
         const dy = last.clientY - y0 + scroller.scrollTop - sc0;
-        dMin = Math.min(room, Math.max(resize ? s0 + 15 - e0 : -s0, Math.round(dy / H * 4) * 15));
-        if (resize) { blk.style.height = Math.max(20, h0 + dMin / 60 * H) + 'px'; label.textContent = fromMin(s0) + '–' + fromMin(e0 + dMin); return; }
+        dMin = Math.min(hi, Math.max(lo, Math.round(dy / H * 4) * 15));
+        const a = s0 + off + (resize ? 0 : dMin), b = a + dur + (resize ? dMin : 0), top = Math.max(0, a); // partie visible dans la colonne
+        blk.style.top = top / 60 * H + 'px'; blk.style.height = Math.max(20, (Math.min(DAY, b) - top) / 60 * H - 2) + 'px';
+        label.textContent = clock(a) + (ev.end || resize ? '–' + clock(b) : '');
+        if (resize) return;
         dDay = Math.max(-di0, Math.min(days.length - 1 - di0, Math.round((last.clientX - x0) / colW)));
-        blk.style.top = (top0 + dMin / 60 * H) + 'px'; blk.style.transform = 'translateX(' + dDay * colW + 'px)';
-        label.textContent = fromMin(s0 + dMin) + (ev.end ? '–' + fromMin(e0 + dMin) : '');
+        blk.style.transform = 'translateX(' + dDay * colW + 'px)';
       };
       const edge = () => { // près du bord, la grille défile toute seule
         const r = scroller.getBoundingClientRect(), y = last.clientY, v = y < r.top + 36 ? -7 : y > r.bottom - 36 ? 7 : 0;
@@ -925,8 +937,8 @@
         dragEnd = Date.now();
         if (!dMin && !dDay) { blk.style.cssText = css0; label.textContent = text0; return; }
         const apply = (target) => {
-          if (resize) target.end = fromMin(e0 + dMin);
-          else { target.start = fromMin(s0 + dMin); if (ev.end) target.end = fromMin(e0 + dMin); }
+          if (!resize) target.start = fromMin(s0 + dMin);
+          if (resize || ev.end) target.end = clock(s0 + dMin + dur);
           return target;
         };
         if (!ev.repeat || ev.repeat === 'none') {
@@ -1005,5 +1017,5 @@
   });
 
   App.calendarSources = App.calendarSources || [];
-  App.calendar = { parseQuick };
+  App.calendar = { parseQuick, parseIcs };
 })();
