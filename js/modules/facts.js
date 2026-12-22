@@ -65,7 +65,7 @@
       const days = []; for (let k = 1; k <= 365; k++) { const d = addDays(-k); if (d < firstDay) break; days.push(d); }
       main.innerHTML = `<div class="row wrap" style="margin-bottom:12px;gap:6px"><button class="chip fx-cat ${!catFilter ? 'on' : ''}" data-c="">Toutes</button>${Object.entries(CATS).map(([k, v]) => `<button class="chip fx-cat ${catFilter === k ? 'on' : ''}" data-c="${k}"><i class="dot" style="background:${v[1]}"></i>${v[0]}</button>`).join('')}</div>` +
         (days.length ? days.map((d) => ({ d, i: idxFor(d) })).filter((o) => !catFilter || F()[o.i][0] === catFilter)
-          .map((o) => `<div class="card fact-row"><div class="small faint" style="margin-bottom:4px">${o.d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>${factHtml(o.i)}</div>`).join('') || '<div class="card empty">Aucun fait dans cette catégorie pour l\'instant.</div>'
+          .map((o) => `<div class="card fact-row"><div class="small faint" style="margin-bottom:4px">${App.frDate(o.d, { weekday: 'long', day: 'numeric', month: 'long' })}</div>${factHtml(o.i)}</div>`).join('') || '<div class="card empty">Aucun fait dans cette catégorie pour l\'instant.</div>'
           : '<div class="card empty">Les faits des jours précédents apparaîtront ici, jour après jour.</div>');
       main.querySelectorAll('.fx-cat').forEach((b) => b.onclick = () => { catFilter = b.dataset.c; rerender(); });
     } else if (tab === 'explore') {

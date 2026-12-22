@@ -110,7 +110,7 @@
     const date = dayToDate(d);
     body.innerHTML = `
       <div class="card word-hero">
-        <div class="row small muted" style="margin-bottom:14px"><span style="text-transform:capitalize">${date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="spacer"></span>
+        <div class="row small muted" style="margin-bottom:14px"><span style="text-transform:capitalize">${App.frDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="spacer"></span>
           <button class="icon-btn" id="w-prev" ${d <= start ? 'disabled' : ''} aria-label="Mot précédent">${App.icon('left')}</button>
           <button class="icon-btn" id="w-next" ${offset >= 0 ? 'disabled' : ''} aria-label="Mot suivant">${App.icon('right')}</button></div>
         ${wordHtml(w, true)}
@@ -145,7 +145,7 @@
       body.querySelector('#w-rows').innerHTML = list.slice(0, shown).map((h) => {
         const c = cs[h.word.w]; const r = FSRS.currentR(c);
         const mem = r == null ? '<span class="faint small">pas encore testé</span>' : `<div class="progress" style="width:90px" title="${Math.round(r * 100)} % de chances de vous en souvenir"><i style="width:${Math.round(r * 100)}%;background:${r > .85 ? 'var(--ok)' : r > .6 ? 'var(--warn)' : 'var(--bad)'}"></i></div>`;
-        return `<tr data-w="${App.esc(h.word.w)}" style="cursor:pointer"><td class="small muted">${dayToDate(h.day).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</td><td><b>${App.esc(h.word.w)}</b></td><td>${App.esc(h.word.fr)}</td><td>${mem}</td></tr>`;
+        return `<tr data-w="${App.esc(h.word.w)}" style="cursor:pointer"><td class="small muted">${App.frDate(dayToDate(h.day), { day: 'numeric', month: 'short' })}</td><td><b>${App.esc(h.word.w)}</b></td><td>${App.esc(h.word.fr)}</td><td>${mem}</td></tr>`;
       }).join('') + (list.length > shown ? `<tr><td colspan="4"><button class="btn sm" id="w-more">Afficher plus (${list.length - shown} autres)</button></td></tr>` : '') || '<tr><td colspan="4" class="empty">Aucun résultat</td></tr>';
       const more = body.querySelector('#w-more'); if (more) more.onclick = () => { shown += PAGE; draw(); };
       body.querySelectorAll('tr[data-w]').forEach((tr) => tr.onclick = () => {

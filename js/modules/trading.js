@@ -29,7 +29,7 @@
   const isReal = (p) => !!(REAL[p.regime] && window.ECO_PRICES);
   function realWindow(p) { const d = ECO_PRICES[p.regime]; const n = d.px.length; const len = Math.min(Math.round(p.days * (p.regime === 'eur' ? 256 / 365 : 1)), n); const back = Math.min(n - len, Math.floor((p.seed % 1000) / 1000 * (n - len))); const a = n - len - back; return [a, a + len, d]; }
   function prices(p) { if (!isReal(p)) return genPrices(p.regime === 'range' ? p : Object.assign({}, p, { regime: 'gbm' })); const [a, b, d] = realWindow(p); return d.px.slice(a, b); }
-  function realDates(p) { const [a, b, d] = realWindow(p); const t0 = Date.parse(d.from), t1 = Date.parse(d.to), n = d.px.length - 1; const f = (i) => new Date(t0 + (t1 - t0) * i / n).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }); return f(a) + ' → ' + f(b - 1); }
+  function realDates(p) { const [a, b, d] = realWindow(p); const t0 = Date.parse(d.from), t1 = Date.parse(d.to), n = d.px.length - 1; const f = (i) => App.frDate(new Date(t0 + (t1 - t0) * i / n), { month: 'short', year: 'numeric' }); return f(a) + ' → ' + f(b - 1); }
   function sma(a, n) { const o = new Array(a.length).fill(null); let s = 0; for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; if (i >= n - 1) o[i] = s / n; } return o; }
   function rsi(a, n) {
     const o = new Array(a.length).fill(null); let g = 0, l = 0;

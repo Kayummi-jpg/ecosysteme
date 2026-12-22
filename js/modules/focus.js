@@ -179,7 +179,7 @@
     // Semaine
     const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return App.dateKey(d); });
     const mins = days.map((d) => sx.byDay[d] || 0); const mx = Math.max(25, ...mins);
-    $('#fc-week').innerHTML = `<div class="mini-bars tall">${mins.map((v, i) => `<div title="${v} min"><i style="height:${v / mx * 100}%"></i><span>${App.parseKey(days[i]).toLocaleDateString('fr-FR', { weekday: 'narrow' })}</span></div>`).join('')}</div>
+    $('#fc-week').innerHTML = `<div class="mini-bars tall">${mins.map((v, i) => `<div title="${v} min"><i style="height:${v / mx * 100}%"></i><span>${App.frDate(App.parseKey(days[i]), { weekday: 'narrow' })}</span></div>`).join('')}</div>
       <div class="stats" style="margin-top:12px"><div class="stat"><b>${Math.round(mins.reduce((a, b) => a + b, 0) / 6) / 10}</b><span>heures cette semaine</span></div><div class="stat"><b>${sx.totalH}</b><span>heures au total</span></div></div>`;
     const lim = Date.now() - 7 * 86400000; const by = {};
     sessions().filter((s) => s.at > lim).forEach((s) => { const k = s.task || 'Sans libellé'; by[k] = (by[k] || 0) + s.min; });

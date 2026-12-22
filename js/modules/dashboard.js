@@ -13,7 +13,7 @@ App.registerModule({
     const h = now.getHours();
     const hello = h < 5 ? 'Bonne nuit' : h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
     const name = App.settings.get('name', '');
-    const dateStr = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const dateStr = App.frDate(now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
     el.innerHTML =
       '<div class="page-head"><div><div class="dash-hello">' + hello + (name ? ', ' + App.esc(name) : '') + '</div>' +

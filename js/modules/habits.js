@@ -117,7 +117,7 @@
       for (let d = 0; d < 7; d++) {
         const k = addDays(start, w * 7 + d);
         const fut = k > td();
-        html += `<i class="${fut ? 'fut' : m[k] ? 'on' : ''}" title="${App.parseKey(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}" style="${m[k] ? 'background:' + h.color : ''}"></i>`;
+        html += `<i class="${fut ? 'fut' : m[k] ? 'on' : ''}" title="${App.frDate(App.parseKey(k), { day: 'numeric', month: 'short' })}" style="${m[k] ? 'background:' + h.color : ''}"></i>`;
       }
       html += '</div>';
     }
@@ -142,7 +142,7 @@
     if (!hs.length) { main.innerHTML = `<div class="card empty"><div class="big-mark">${App.icon('repeat', 26)}</div>Aucune habitude pour l'instant.<div class="small" style="margin-top:6px">Commencez petit : une seule habitude, facile, accrochée à une routine existante.</div><button class="btn primary" id="hb-first" style="margin-top:14px">Créer ma première habitude</button></div>`; main.querySelector('#hb-first').onclick = () => edit(null, rerender); return; }
     if (tab === 'today') {
       const nd = window.innerWidth < 480 ? 5 : 7; const days = Array.from({ length: nd }, (_, i) => addDays(k, i - nd + 1)); const gcols = window.innerWidth < 640 ? `minmax(min(80px,100%),1fr) repeat(${nd},32px) 44px` : `minmax(min(130px,100%),1fr) repeat(${nd},40px) 62px`;
-      main.innerHTML = `<div class="card hb-table"><div class="hb-row hb-head" style="grid-template-columns:${gcols}"><div></div>${days.map((d) => `<div class="${d === k ? 'today' : ''}">${App.parseKey(d).toLocaleDateString('fr-FR', { weekday: 'narrow' })}<b>${App.parseKey(d).getDate()}</b></div>`).join('')}<div>Série</div></div>
+      main.innerHTML = `<div class="card hb-table"><div class="hb-row hb-head" style="grid-template-columns:${gcols}"><div></div>${days.map((d) => `<div class="${d === k ? 'today' : ''}">${App.frDate(App.parseKey(d), { weekday: 'narrow' })}<b>${App.parseKey(d).getDate()}</b></div>`).join('')}<div>Série</div></div>
         ${hs.map((h) => { const st = streaks(h); const wc = weekCount(h); return `<div class="hb-row" style="--hc:${h.color};grid-template-columns:${gcols}"><div class="hb-name" data-edit="${h.id}"><b>${App.esc(h.name)}</b><span class="small muted">${h.cue ? App.esc(h.cue) : (h.target || 7) < 7 ? wc + ' / ' + h.target + ' cette semaine' : ''}</span></div>
           ${days.map((d) => `<button class="hb-cell ${isDone(h, d) ? 'on' : ''} ${d === k ? 'today' : ''}" data-h="${h.id}" data-d="${d}" aria-label="${App.esc(h.name)} ${d}">${isDone(h, d) ? App.icon('check', 15) : ''}</button>`).join('')}
           <div class="hb-streak">${st.cur ? App.icon('flame', 14) : ''}${st.cur}<span class="small faint"> ${st.unit}</span></div></div>`; }).join('')}</div>

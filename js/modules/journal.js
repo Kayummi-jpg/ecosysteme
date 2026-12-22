@@ -91,7 +91,7 @@
     const extraTags = [...new Set(Object.values(all).flatMap((x) => x.tags || []))].filter((t) => !TAGS.includes(t));
     main.innerHTML = `
       <div class="row" style="margin-bottom:14px"><button class="icon-btn" id="jr-prev">${App.icon('left')}</button>
-        <div style="font-family:var(--font-display);font-size:20px;text-transform:capitalize">${day === td() ? 'Aujourd\'hui' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+        <div style="font-family:var(--font-display);font-size:20px;text-transform:capitalize">${day === td() ? 'Aujourd\'hui' : App.frDate(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
         <button class="icon-btn" id="jr-next" ${day >= td() ? 'disabled style="opacity:.3"' : ''}>${App.icon('right')}</button><span class="spacer"></span><span class="small faint" id="jr-saved"></span></div>
       <div class="jr-grid">
         <div class="stack">
@@ -138,7 +138,7 @@
       const list = Object.entries(entries()).sort((a, b) => a[0] < b[0] ? 1 : -1)
         .filter(([, e]) => !qn || App.normalize((e.text || '') + ' ' + (e.grat || []).join(' ') + ' ' + (e.tags || []).join(' ')).includes(qn));
       main.querySelector('#jr-list').innerHTML = list.length ? list.slice(0, 200).map(([k, e]) => `<div class="card jr-entry" data-k="${k}" style="--mc:${moodC(e.mood)}">
-        <div class="row"><b style="text-transform:capitalize">${App.parseKey(k).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</b><span class="spacer"></span>${e.mood ? `<span class="small" style="color:${moodC(e.mood)}">● ${MOODS[e.mood - 1].n}</span>` : ''}</div>
+        <div class="row"><b style="text-transform:capitalize">${App.frDate(App.parseKey(k), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</b><span class="spacer"></span>${e.mood ? `<span class="small" style="color:${moodC(e.mood)}">● ${MOODS[e.mood - 1].n}</span>` : ''}</div>
         ${e.text ? `<p style="margin:8px 0 0;white-space:pre-wrap">${App.esc(e.text.length > 400 ? e.text.slice(0, 400) + '…' : e.text)}</p>` : ''}
         ${(e.grat || []).some((g) => g.trim()) ? `<div class="small muted" style="margin-top:6px">Merci : ${(e.grat || []).filter((g) => g.trim()).map(App.esc).join(' · ')}</div>` : ''}
         ${(e.tags || []).length ? `<div class="row wrap" style="margin-top:8px;gap:4px">${e.tags.map((t) => `<span class="chip">${App.esc(t)}</span>`).join('')}</div>` : ''}</div>`).join('') : '<div class="card empty">Aucune page' + (q ? ' trouvée' : ' pour l\'instant') + '.</div>';
@@ -158,7 +158,7 @@
         const d = new Date(year, mo, dd);
         if (d.getMonth() !== mo) { px += '<i class="na"></i>'; continue; }
         const e = E[App.dateKey(d)];
-        px += `<i style="${e && e.mood ? 'background:' + moodC(e.mood) : ''}" title="${d.toLocaleDateString('fr-FR')}${e && e.mood ? ' — ' + MOODS[e.mood - 1].n : ''}"></i>`;
+        px += `<i style="${e && e.mood ? 'background:' + moodC(e.mood) : ''}" title="${App.frDate(d)}${e && e.mood ? ' — ' + MOODS[e.mood - 1].n : ''}"></i>`;
       }
     }
     px += '</div>';
@@ -185,7 +185,7 @@
     const DN = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
     main.innerHTML = all.length < 2 ? `<div class="card empty"><div class="big-mark">${App.icon('chart', 26)}</div>Notez votre humeur quelques jours pour voir apparaître vos tendances.</div>` : `
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))">
-        <div class="card"><div class="card-title">30 derniers jours</div>${svg}<div class="row small faint" style="justify-content:space-between"><span>${App.parseKey(days[0]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span><span>aujourd'hui</span></div></div>
+        <div class="card"><div class="card-title">30 derniers jours</div>${svg}<div class="row small faint" style="justify-content:space-between"><span>${App.frDate(App.parseKey(days[0]), { day: 'numeric', month: 'short' })}</span><span>aujourd'hui</span></div></div>
         <div class="card"><div class="card-title">Par jour de la semaine</div>${wd.map(([w, a]) => `<div class="jr-bar"><span>${DN[w]}</span><div class="progress"><i style="width:${a ? (a - 1) / 4 * 100 : 0}%;background:${a ? moodC(Math.round(a)) : 'transparent'}"></i></div><span class="small faint">${a ? a.toFixed(1) : '—'}</span></div>`).join('')}</div>
         <div class="card"><div class="card-title">Ce qui accompagne vos bons jours</div>${tagRows.length ? tagRows.slice(0, 10).map(([t, a, n]) => `<div class="jr-bar"><span>${App.esc(t)}</span><div class="progress"><i style="width:${(a - 1) / 4 * 100}%;background:${moodC(Math.round(a))}"></i></div><span class="small ${a > base + 0.2 ? '' : 'faint'}" style="${a > base + 0.2 ? 'color:#3d7a5a' : a < base - 0.2 ? 'color:#9a3f5a' : ''}">${a.toFixed(1)}</span></div>`).join('') + `<p class="small faint">Moyenne générale : ${base.toFixed(1)}. Étiquettes utilisées au moins 3 fois. Corrélation ≠ causalité !</p>` : '<p class="small muted">Ajoutez des étiquettes à vos pages (sport, bien dormi…) pour voir lesquelles vont avec vos meilleurs jours.</p>'}${focusLine}</div>
         <div class="card"><div class="card-title">Année ${year} en pixels</div>${px}<div class="row wrap" style="margin-top:10px;gap:10px">${MOODS.map((m) => `<span class="small"><i class="dot" style="background:${m.c}"></i> ${m.n}</span>`).join('')}</div></div>

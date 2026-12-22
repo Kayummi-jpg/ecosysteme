@@ -55,7 +55,7 @@
       save(Object.assign({}, t, { due: next, sub: (t.sub || []).map((s) => Object.assign({}, s, { d: false })) }));
       const log = Object.assign({}, t, { id: App.uid(), done: true, doneAt: Date.now(), repeat: 'none', fromRepeat: t.id });
       save(log);
-      App.toast('Bien joué ! Prochaine fois : ' + App.parseKey(next).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' }));
+      App.toast('Bien joué ! Prochaine fois : ' + App.frDate(App.parseKey(next), { weekday: 'long', day: 'numeric', month: 'short' }));
     } else {
       save(Object.assign({}, t, { done: !t.done, doneAt: t.done ? null : Date.now() }));
     }
@@ -130,7 +130,7 @@
   function dueLabel(t) {
     if (!t.due) return '';
     const diff = Math.round((App.parseKey(t.due) - App.parseKey(today())) / 86400000);
-    const txt = diff === 0 ? 'Aujourd\'hui' : diff === 1 ? 'Demain' : diff === -1 ? 'Hier' : diff < 0 ? 'Il y a ' + -diff + ' j' : diff < 7 ? App.parseKey(t.due).toLocaleDateString('fr-FR', { weekday: 'long' }) : App.parseKey(t.due).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    const txt = diff === 0 ? 'Aujourd\'hui' : diff === 1 ? 'Demain' : diff === -1 ? 'Hier' : diff < 0 ? 'Il y a ' + -diff + ' j' : diff < 7 ? App.frDate(App.parseKey(t.due), { weekday: 'long' }) : App.frDate(App.parseKey(t.due), { day: 'numeric', month: 'short' });
     return `<span class="tk-due ${!t.done && diff < 0 ? 'late' : diff === 0 ? 'today' : ''}">${App.icon('calendar', 12)}${txt}${t.time ? ' ' + t.time : ''}</span>`;
   }
   function rowHtml(t, opts) {
@@ -182,7 +182,7 @@
     q.oninput = () => {
       if (!q.value.trim()) { $('#tk-qprev').textContent = ''; return; }
       const r = parseQuick(q.value);
-      $('#tk-qprev').textContent = '→ ' + [r.due ? App.parseKey(r.due).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) + (r.time ? ' ' + r.time : '') : 'sans date', r.prio ? PRIO[r.prio].n : '', r.list ? listOf(r.list).name : ''].filter(Boolean).join(' · ');
+      $('#tk-qprev').textContent = '→ ' + [r.due ? App.frDate(App.parseKey(r.due), { weekday: 'short', day: 'numeric', month: 'short' }) + (r.time ? ' ' + r.time : '') : 'sans date', r.prio ? PRIO[r.prio].n : '', r.list ? listOf(r.list).name : ''].filter(Boolean).join(' · ');
     };
     q.onkeydown = (e) => {
       if (e.key !== 'Enter' || !q.value.trim()) return;
@@ -194,7 +194,7 @@
     const days = Array.from({ length: 7 }, (_, i) => addDays(td, i - 6));
     const counts = days.map((d) => all.filter((t) => t.done && t.doneAt && App.dateKey(new Date(t.doneAt)) === d).length);
     const mx = Math.max(1, ...counts);
-    $('#tk-week').innerHTML = `<div class="mini-bars">${counts.map((c, i) => `<div title="${c}"><i style="height:${c / mx * 100}%"></i><span>${App.parseKey(days[i]).toLocaleDateString('fr-FR', { weekday: 'narrow' })}</span></div>`).join('')}</div><div class="small muted" style="margin-top:6px">${counts.reduce((a, b) => a + b, 0)} tâches terminées</div>`;
+    $('#tk-week').innerHTML = `<div class="mini-bars">${counts.map((c, i) => `<div title="${c}"><i style="height:${c / mx * 100}%"></i><span>${App.frDate(App.parseKey(days[i]), { weekday: 'narrow' })}</span></div>`).join('')}</div><div class="small muted" style="margin-top:6px">${counts.reduce((a, b) => a + b, 0)} tâches terminées</div>`;
 
     const main = $('#tk-main');
     const pool = (listFilter ? all.filter((t) => t.list === listFilter) : all);
@@ -208,7 +208,7 @@
         + (doneT.length ? section('Terminées aujourd\'hui', doneT) : '');
     } else if (tab === 'upcoming') {
       let html = '';
-      for (let i = 1; i <= 14; i++) { const d = addDays(td, i); const arr = openP.filter((t) => t.due === d); if (arr.length) html += section(App.parseKey(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }), arr); }
+      for (let i = 1; i <= 14; i++) { const d = addDays(td, i); const arr = openP.filter((t) => t.due === d); if (arr.length) html += section(App.frDate(App.parseKey(d), { weekday: 'long', day: 'numeric', month: 'long' }), arr); }
       const later = openP.filter((t) => t.due && t.due > addDays(td, 14));
       html += section('Plus tard', later);
       main.innerHTML = html || '<div class="card empty">Rien de planifié dans les deux prochaines semaines.</div>';

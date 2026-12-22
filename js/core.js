@@ -62,9 +62,17 @@
 
   /* ---------- Utilitaires ---------- */
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const pad = (n) => String(n).padStart(2, '0');
+  const pad = (n) => { n = String(n); return n.length < 2 ? '0' + n : n; };
   const dateKey = (d) => { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   const parseKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  /** Date écrite en français. Le formateur est gardé : toLocaleDateString en reconstruit un à chaque appel (environ 0,3 ms). */
+  const formats = new Map();
+  const frDate = (d, opts) => {
+    if (isNaN(d)) return '';
+    const k = JSON.stringify(opts || {}); let f = formats.get(k);
+    if (!f) formats.set(k, f = new Intl.DateTimeFormat('fr-FR', opts));
+    return f.format(d);
+  };
   /** Nombre de jours depuis le 1er janvier 2024 (heure locale) — sert à choisir le mot du jour. */
   const dayNumber = (d) => { d = d || new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2024, 0, 1)) / 86400000); };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -149,6 +157,7 @@
     const close = () => { if (!open) return; open = false; wrap.style.pointerEvents = 'none'; wrap.classList.remove('show'); setTimeout(() => wrap.remove(), 200); document.removeEventListener('keydown', onKey); if (opts.onClose) opts.onClose(); };
     const onKey = (e) => { if (e.key === 'Escape' && wrap === root.lastElementChild) close(); }; // seulement la fenêtre du dessus
     wrap.closeModal = close;
+    wrap.addEventListener('click', (e) => { if (!open) { e.stopPropagation(); e.preventDefault(); } }, true); // double appui pendant la fermeture : ignoré
     wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
     document.addEventListener('keydown', onKey);
     root.appendChild(wrap);
@@ -228,15 +237,26 @@
     markNav();
   }
 
+  /* Changement d'onglet : le contenu apparaît en douceur et l'onglet choisi reste visible sur téléphone */
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('.tabs button')) return;
+    const view = document.getElementById('view'), on = view.querySelector('.tabs button.on');
+    if (on) { const bar = on.parentElement; bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; }
+    view.classList.add('swap'); clearTimeout(swapTimer); swapTimer = setTimeout(() => view.classList.remove('swap'), 350);
+  });
+
+  let enterTimer = 0, swapTimer = 0;
   function route() {
     const { id, params } = parseRoute();
     const mod = getModule(id) || getModule('dashboard');
+    const entering = current !== mod; // apparition en douceur au changement de page, pas à chaque mise à jour
     if (current && current.destroy) { try { current.destroy(); } catch (e) { console.error(e); } }
     current = mod; shownDay = dateKey();
     document.querySelectorAll('.modal-wrap').forEach((w) => { if (w.closeModal) w.closeModal(); }); // retour arrière : la fenêtre ouverte se ferme avec sa page
     const view = document.getElementById('view');
     view.innerHTML = '';
-    view.className = 'view-' + mod.id;
+    view.className = 'view-' + mod.id + (entering ? ' enter' : '');
+    clearTimeout(enterTimer); if (entering) enterTimer = setTimeout(() => view.classList.remove('enter'), 450);
     markNav();
     document.title = (mod.id === 'dashboard' ? '' : mod.title + ' · ') + 'Écosystème';
     try { mod.render(view, params); } catch (e) { console.error(e); view.innerHTML = '<div class="card">Erreur dans le module « ' + esc(mod.title) + ' » : ' + esc(e.message) + '</div>'; }
@@ -403,7 +423,7 @@
   window.App = {
     registerModule, getModule, get modules() { return modules.slice(); },
     store, on, off, emit, go, route, renderNav, applyTheme, start, bigData, onData, busy, get dataReady() { return dataOk; },
-    esc, pad, dateKey, parseKey, dayNumber, uid, shuffle, rand, normalize,
+    esc, pad, dateKey, frDate, parseKey, dayNumber, uid, shuffle, rand, normalize,
     icon, speak, toast, modal, exportAll, importAll, backup, restore, saveBackupFile, persist, storageInfo, ACCENTS, settings,
     data: {},
   };

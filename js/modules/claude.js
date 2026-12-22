@@ -123,7 +123,7 @@
         <p class="muted" style="margin-top:0">10 questions tirées au hasard ${pool.length < 10 ? 'dans tout le cours (lisez des leçons pour un quiz ciblé)' : 'parmi les leçons lues'}.</p>
         <div class="row wrap" style="margin:14px 0"><select id="qz-ch" style="width:auto"><option value="">Tous les chapitres</option>${C().chapters.map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select></div>
         <button class="btn" id="qz-free">Lancer 10 questions</button></div></div>
-      ${hist.length ? `<div class="card" style="margin-top:18px"><div class="card-title">Derniers quiz</div><table class="list">${hist.slice(-8).reverse().map((h) => `<tr><td>${new Date(h.t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</td><td>${esc(h.label)}</td><td style="text-align:right"><b>${h.score}/${h.n}</b></td></tr>`).join('')}</table></div>` : ''}`;
+      ${hist.length ? `<div class="card" style="margin-top:18px"><div class="card-title">Derniers quiz</div><table class="list">${hist.slice(-8).reverse().map((h) => `<tr><td>${App.frDate(new Date(h.t), { day: 'numeric', month: 'short' })}</td><td>${esc(h.label)}</td><td style="text-align:right"><b>${h.score}/${h.n}</b></td></tr>`).join('')}</table></div>` : ''}`;
     body.querySelector('#qz-due').onclick = () => runQuiz(body, App.shuffle(due).slice(0, 20), 'Révision');
     body.querySelector('#qz-free').onclick = () => {
       const ch = body.querySelector('#qz-ch').value;

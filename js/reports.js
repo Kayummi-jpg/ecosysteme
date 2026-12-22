@@ -30,7 +30,7 @@
       <div class="row" style="margin-top:12px"><span class="small muted">Retrouvez vos signalements dans Réglages.</span><span class="spacer"></span><button class="btn primary" id="rep-ok">Enregistrer</button></div>`);
     m.el.querySelector('#rep-ok').onclick = (e) => {
       e.currentTarget.disabled = true; // double clic pendant la fermeture : un seul signalement
-      const id = App.uid(); const reason = REASONS[+m.el.querySelector('[name=rep-r]:checked').value]; const note = m.el.querySelector('#rep-note').value.trim();
+      const id = App.uid(); const reason = REASONS[+(m.el.querySelector('[name=rep-r]:checked') || { value: 0 }).value]; const note = m.el.querySelector('#rep-note').value.trim();
       S.update('items', {}, (o) => { o[id] = { id, kind, ref, text, reason, note, at: Date.now() }; return o; });
       m.close(); App.toast('Erreur signalée, merci');
     };

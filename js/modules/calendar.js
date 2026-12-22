@@ -19,7 +19,7 @@
     { id: 'travail', name: 'Travail', color: '#b07a1c' },
     { id: 'social', name: 'Amis / famille', color: '#9a3f5a' },
   ];
-  const DEFAULT_PREFS = { dayStart: 7, dayEnd: 23, weekStart: 1, hourHeight: 56, view: 'month', showWeekNumbers: false, holidays: true, defaultDuration: 60, defaultCat: null, defaultRemind: 0, hidden: [] };
+  const DEFAULT_PREFS = { dayStart: 7, weekStart: 1, hourHeight: 56, view: 'month', showWeekNumbers: false, holidays: true, defaultDuration: 60, defaultCat: null, defaultRemind: 0, hidden: [] };
   const DOW = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   const DOW_LONG = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -29,8 +29,10 @@
   const NTH = ['1er', '2e', '3e', '4e', 'dernier'];
 
   const cats = () => S.peek('categories', DEFAULT_CATS);
-  const prefs = () => Object.assign({}, DEFAULT_PREFS, S.peek('prefs', {}));
-  const savePrefs = (o) => S.set('prefs', Object.assign(prefs(), o));
+  // Préférences complétées une seule fois par changement (lues des centaines de fois par affichage) : ne pas modifier l'objet
+  const NONE = {}; let pSaved = null, pFull = null;
+  const prefs = () => { const v = S.peek('prefs', NONE); if (v !== pSaved) { pSaved = v; pFull = Object.freeze(Object.assign({}, DEFAULT_PREFS, v)); } return pFull; };
+  const savePrefs = (o) => S.set('prefs', Object.assign({}, prefs(), o));
   const events = () => S.peek('events', []);
   const catOf = (id) => cats().find((c) => c.id === id) || cats()[0] || { color: '#b4532a', name: '—' };
   const toMin = (t) => { if (!t) return 0; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
@@ -41,16 +43,19 @@
   const dn = (d) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); // n° de jour absolu
   const startOfWeek = (d) => { const p = prefs(); const x = midnight(d); const diff = (x.getDay() - p.weekStart + 7) % 7; return addDays(x, -diff); };
   const isoWeek = (d) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y) / 86400000 + 1) / 7); };
+  // Dates déjà décodées : les séries sont comparées à chaque jour affiché (ne pas modifier la date renvoyée)
+  const parsed = new Map();
+  const keyDate = (k) => { let d = parsed.get(k); if (!d) { if (parsed.size > 5000) parsed.clear(); parsed.set(k, d = App.parseKey(k)); } return d; };
   const nthOfMonth = (d) => Math.ceil(d.getDate() / 7); // 1..5
   const isLastOfMonth = (d) => addDays(d, 7).getMonth() !== d.getMonth();
 
   /* ================= Récurrence ================= */
   /** Une occurrence de la série commence-t-elle ce jour-là ? */
   function startsOn(ev, d) {
-    const start = App.parseKey(ev.date);
+    const start = keyDate(ev.date);
     if (d < start) return false;
-    if (ev.until && d > App.parseKey(ev.until)) return false;
-    if ((ev.exceptions || []).includes(App.dateKey(d))) return false;
+    if (ev.until && d > keyDate(ev.until)) return false;
+    if (ev.exceptions && ev.exceptions.length && ev.exceptions.includes(App.dateKey(d))) return false;
     const iv = Math.max(1, ev.interval || 1);
     switch (ev.repeat || 'none') {
       case 'none': return dn(d) === dn(start);
@@ -75,12 +80,12 @@
     }
     return false;
   }
-  const spanDays = (ev) => ev.endDate ? Math.max(0, dn(App.parseKey(ev.endDate)) - dn(App.parseKey(ev.date))) : 0;
+  const spanDays = (ev) => ev.endDate ? Math.max(0, dn(keyDate(ev.endDate)) - dn(keyDate(ev.date))) : 0;
   /** L'évènement a-t-il lieu ce jour-là ? Renvoie la date de début de l'occurrence, ou null. */
   function occurrenceOn(ev, day) {
     const d = midnight(day); const span = spanDays(ev);
     if (!ev.repeat || ev.repeat === 'none') { // sans répétition : comparer directement les dates
-      const k = dn(d) - dn(App.parseKey(ev.date));
+      const k = dn(d) - dn(keyDate(ev.date));
       return k >= 0 && k <= span && !(ev.exceptions || []).includes(ev.date) ? App.parseKey(ev.date) : null;
     }
     for (let k = 0; k <= span; k++) { const s = addDays(d, -k); if (startsOn(ev, s)) return s; }
@@ -93,7 +98,7 @@
     let s = ev.repeat === 'weekdays' ? 'Jours ouvrés' : iv > 1 ? 'Tous les ' + iv + ' ' + UNIT[ev.repeat] : REPEAT[ev.repeat];
     if (ev.repeat === 'weekly' && ev.days && ev.days.length) s += ' : ' + ev.days.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((x) => DOW[x]).join(' ');
     if (ev.repeat === 'monthly' && ev.nth) s += ', le ' + NTH[ev.nth - 1] + ' ' + DOW_LONG[start.getDay()];
-    if (ev.until) s += ' jusqu\'au ' + App.parseKey(ev.until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+    if (ev.until) s += ' jusqu\'au ' + App.frDate(App.parseKey(ev.until), { day: 'numeric', month: 'short', year: 'numeric' });
     return s;
   }
 
@@ -115,9 +120,27 @@
   const holidayOn = (d) => prefs().holidays ? holidays(d.getFullYear())[App.dateKey(d)] : null;
 
   /* ================= Requêtes ================= */
+  // Index par jour, refait seulement quand la liste change : les évènements simples se retrouvent sans tout parcourir
+  let index = { list: null };
+  function eventIndex() {
+    const list = events(); if (index.list === list) return index;
+    const byDay = new Map(), rest = [];
+    list.forEach((e) => {
+      if (!e || !e.date) return; // donnée abîmée ignorée
+      const span = spanDays(e);
+      if ((e.repeat && e.repeat !== 'none') || span > 60) { rest.push({ e, from: dn(keyDate(e.date)), to: e.until ? dn(keyDate(e.until)) + span : Infinity, dows: e.repeat === 'weekly' && !span ? (e.days && e.days.length ? e.days : [keyDate(e.date).getDay()]) : null }); return; }
+      if ((e.exceptions || []).includes(e.date)) return;
+      const first = App.parseKey(e.date);
+      for (let k = 0; k <= span; k++) { const key = App.dateKey(addDays(first, k)); if (byDay.has(key)) byDay.get(key).push(e); else byDay.set(key, [e]); }
+    });
+    return (index = { list, byDay, rest });
+  }
   function eventsOn(day, opts) {
     const hidden = (opts && opts.all) ? [] : prefs().hidden || [];
-    return events().filter((e) => !hidden.includes(e.cat) && occursOn(e, day))
+    const { byDay, rest } = eventIndex(), n = dn(day), dow = day.getDay();
+    const out = (byDay.get(App.dateKey(day)) || []).slice();
+    rest.forEach((r) => { if (n >= r.from && n <= r.to && (!r.dows || r.dows.includes(dow)) && occursOn(r.e, day)) out.push(r.e); });
+    return out.filter((e) => !hidden.includes(e.cat))
       .sort((a, b) => (b.allDay ? 1 : 0) - (a.allDay ? 1 : 0) || toMin(a.start) - toMin(b.start));
   }
   /** Éléments fournis par d'autres modules (ex. tâches avec échéance) */
@@ -132,8 +155,9 @@
     const nowMin = today.getHours() * 60 + today.getMinutes();
     return out.filter((o) => !(sameDay(o.day, today) && !o.ev.allDay && toMin(o.ev.end || o.ev.start) < nowMin));
   }
-  const timeLabel = (ev) => ev.allDay ? (ev.endDate ? 'Jusqu\'au ' + App.parseKey(ev.endDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : 'Journée') : ev.start + (ev.end ? ' – ' + ev.end : '');
-  const saveEvent = (upd) => S.update('events', [], (list) => list.filter((x) => x.id !== upd.id).concat(upd));
+  const timeLabel = (ev) => ev.allDay ? (ev.endDate ? 'Jusqu\'au ' + App.frDate(App.parseKey(ev.endDate), { day: 'numeric', month: 'short' }) : 'Journée') : ev.start + (ev.end ? ' – ' + ev.end : '');
+  let fresh = null; // évènement qui vient d'être enregistré : mis en valeur au prochain affichage
+  const saveEvent = (upd) => { fresh = upd.id; return S.update('events', [], (list) => list.filter((x) => x.id !== upd.id).concat(upd)); };
   const removeEvent = (id) => S.update('events', [], (l) => l.filter((x) => x.id !== id));
   const patchEvent = (id, fn) => S.update('events', [], (l) => l.map((x) => x.id === id ? Object.assign({}, x, fn(x)) : x));
   const skipDay = (id, day) => patchEvent(id, (x) => ({ exceptions: (x.exceptions || []).concat(day) }));
@@ -435,13 +459,12 @@
   /* ================= Personnalisation ================= */
   function customize(onDone) {
     const p = prefs();
-    const hours = Array.from({ length: 25 }, (_, i) => i);
+    const hours = Array.from({ length: 24 }, (_, i) => i);
     const notif = 'Notification' in window ? Notification.permission : 'unsupported';
     const m = App.modal('Personnaliser le calendrier', `
       <h3 style="margin-top:0">Affichage</h3>
       <div class="fields">
-        <label class="field"><span>Début de journée</span><select id="p-ds">${hours.slice(0, 24).map((h) => `<option ${h === p.dayStart ? 'selected' : ''} value="${h}">${App.pad(h)}:00</option>`).join('')}</select></label>
-        <label class="field"><span>Fin de journée</span><select id="p-de">${hours.slice(1).map((h) => `<option ${h === p.dayEnd ? 'selected' : ''} value="${h}">${App.pad(h)}:00</option>`).join('')}</select></label>
+        <label class="field"><span>Ouvrir la journée à partir de</span><select id="p-ds">${hours.map((h) => `<option ${h === p.dayStart ? 'selected' : ''} value="${h}">${App.pad(h)}:00</option>`).join('')}</select></label>
         <label class="field"><span>Semaine commence le</span><select id="p-ws"><option value="1" ${p.weekStart === 1 ? 'selected' : ''}>Lundi</option><option value="0" ${p.weekStart === 0 ? 'selected' : ''}>Dimanche</option><option value="6" ${p.weekStart === 6 ? 'selected' : ''}>Samedi</option></select></label>
         <label class="field"><span>Hauteur d'une heure</span><select id="p-hh">${[[40, 'Compacte'], [56, 'Normale'], [76, 'Large'], [100, 'Très large']].map(([v, l]) => `<option value="${v}" ${v === p.hourHeight ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field full row"><input type="checkbox" id="p-wn" ${p.showWeekNumbers ? 'checked' : ''}> Afficher les numéros de semaine</label>
@@ -461,8 +484,8 @@
     $('#p-cats').onclick = () => manageCats(() => { const sel = $('#p-dc'), v = sel.value; sel.innerHTML = cats().map((c) => `<option value="${App.esc(c.id)}">${App.esc(c.name)}</option>`).join(''); sel.value = catOf(v).id; if (onDone) onDone(); });
     const nb = $('#p-notif'); if (nb) nb.onclick = () => Notification.requestPermission().then((r) => { nb.replaceWith(document.createTextNode(r === 'granted' ? 'Autorisées ✓' : 'Refusées')); });
     $('#p-save').onclick = () => {
-      let ds = +$('#p-ds').value, de = +$('#p-de').value; if (de <= ds) de = Math.min(24, ds + 1);
-      savePrefs({ dayStart: ds, dayEnd: de, weekStart: +$('#p-ws').value, hourHeight: +$('#p-hh').value, showWeekNumbers: $('#p-wn').checked, holidays: $('#p-hol').checked,
+      gridHour = null;
+      savePrefs({ dayStart: +$('#p-ds').value, weekStart: +$('#p-ws').value, hourHeight: +$('#p-hh').value, showWeekNumbers: $('#p-wn').checked, holidays: $('#p-hol').checked,
         defaultDuration: +$('#p-dur').value, defaultCat: $('#p-dc').value, defaultRemind: +$('#p-rm').value });
       m.close(); onDone && onDone();
     };
@@ -618,12 +641,15 @@
   let view = null;
   let nowTimer = null;
   let query = '';
+  let gridHour = null; // heure en haut de la grille (null = position de départ), gardée d'un affichage à l'autre
+  let motion = '';     // animation du prochain affichage : next, prev ou zoom
 
   function render(el) {
+    clearInterval(nowTimer);
     const p = prefs();
     if (!view) view = window.innerWidth < 640 && p.view === 'week' ? 'day' : p.view;
-    const title = view === 'month' ? cursor.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
-      : view === 'week' ? weekTitle() : view === 'list' ? 'Prochains évènements' : cursor.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const title = view === 'month' ? App.frDate(cursor, { month: 'long', year: 'numeric' })
+      : view === 'week' ? weekTitle() : view === 'list' ? 'Prochains évènements' : App.frDate(cursor, { weekday: 'long', day: 'numeric', month: 'long' });
     el.innerHTML = `
       <div class="cal-toolbar">
         <div class="cal-title">${title}${view === 'week' && p.showWeekNumbers ? ` <span class="cal-wk">S${isoWeek(startOfWeek(cursor))}</span>` : ''}</div>
@@ -647,13 +673,14 @@
         </aside></div>`;
     const rerender = () => render(el);
     const step = (dir) => {
+      motion = dir > 0 ? 'next' : 'prev';
       if (view === 'month') cursor = new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1);
       else cursor = addDays(cursor, dir * (view === 'week' ? 7 : 1));
       rerender();
     };
     const $ = (s) => el.querySelector(s);
-    if ($('#c-prev')) { $('#c-prev').onclick = () => step(-1); $('#c-next').onclick = () => step(1); $('#c-today').onclick = () => { cursor = new Date(); rerender(); }; }
-    $('#c-view').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; savePrefs({ view }); rerender(); };
+    if ($('#c-prev')) { $('#c-prev').onclick = () => step(-1); $('#c-next').onclick = () => step(1); $('#c-today').onclick = () => { const now = new Date(); motion = sameDay(now, cursor) ? 'zoom' : now > cursor ? 'next' : 'prev'; cursor = now; gridHour = null; rerender(); }; }
+    $('#c-view').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.dataset.v === view) return; view = b.dataset.v; motion = 'zoom'; savePrefs({ view }); rerender(); };
     $('#c-add').onclick = () => editEvent(null, App.dateKey(view === 'month' || view === 'list' ? new Date() : cursor), null, rerender);
     $('#c-custom').onclick = () => customize(rerender);
     el.querySelectorAll('[data-cats]').forEach((b) => b.onclick = () => manageCats(rerender));
@@ -664,14 +691,14 @@
     const q = $('#c-quick'), prev = $('#c-qprev');
     q.oninput = () => {
       const r = parseQuick(q.value); if (!q.value.trim()) { prev.textContent = ''; return; }
-      prev.textContent = '→ ' + (r.date ? App.parseKey(r.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : 'aujourd\'hui') + (r.start ? ' ' + r.start + (r.end ? '–' + r.end : '') : r.date ? ' (journée)' : '') + (r.cat ? ' · ' + catOf(r.cat).name : '') + (r.loc ? ' · ' + r.loc : '');
+      prev.textContent = '→ ' + (r.date ? App.frDate(App.parseKey(r.date), { weekday: 'short', day: 'numeric', month: 'short' }) : 'aujourd\'hui') + (r.start ? ' ' + r.start + (r.end ? '–' + r.end : '') : r.date ? ' (journée)' : '') + (r.cat ? ' · ' + catOf(r.cat).name : '') + (r.loc ? ' · ' + r.loc : '');
     };
     q.onkeydown = (e) => {
       if (e.key !== 'Enter' || !q.value.trim()) return;
       const r = parseQuick(q.value); if (!r.title) return App.toast('Ajoutez un titre');
       const ev = quickEvent(r);
       if (e.shiftKey) { editEvent(null, ev.date, ev.start, rerender, ev); return; }
-      saveEvent(ev); App.toast('« ' + ev.title + ' » ajouté le ' + App.parseKey(ev.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
+      saveEvent(ev); App.toast('« ' + ev.title + ' » ajouté le ' + App.frDate(App.parseKey(ev.date), { weekday: 'long', day: 'numeric', month: 'long' }));
       cursor = App.parseKey(ev.date); rerender(); setTimeout(() => el.querySelector('#c-quick').focus(), 30);
     };
     renderAgenda($('#c-agenda'), 14, rerender);
@@ -679,6 +706,9 @@
     if (view === 'month') renderMonth(main, rerender);
     else if (view === 'list') renderList(main, rerender);
     else renderTimeGrid(main, view === 'week' ? 7 : 1, rerender);
+    if (motion) main.firstElementChild.classList.add('cal-' + motion);
+    if (fresh) el.querySelectorAll('[data-ev]').forEach((x) => { if (x.dataset.ev === fresh) x.classList.add('cal-fresh'); });
+    motion = ''; fresh = null;
 
     // Glisser horizontalement (mobile) pour changer de période
     let sx = null, sy = null;
@@ -686,11 +716,11 @@
     main.addEventListener('touchend', (e) => { if (sx == null || view === 'list') return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1); sx = null; });
   }
   function weekTitle() {
-    const s = startOfWeek(cursor), e = addDays(s, 6);
-    return s.getMonth() === e.getMonth() ? s.getDate() + ' – ' + e.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-      : s.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' – ' + e.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+    const s = startOfWeek(cursor), e = addDays(s, 6), year = e.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'; // année en cours : non répétée
+    return s.getMonth() === e.getMonth() ? s.getDate() + ' – ' + App.frDate(e, { day: 'numeric', month: 'long', year })
+      : App.frDate(s, { day: 'numeric', month: 'short' }) + ' – ' + App.frDate(e, { day: 'numeric', month: 'short', year });
   }
-  const dayLabel = (d) => sameDay(d, new Date()) ? 'Aujourd\'hui' : sameDay(d, addDays(new Date(), 1)) ? 'Demain' : d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  const dayLabel = (d) => sameDay(d, new Date()) ? 'Aujourd\'hui' : sameDay(d, addDays(new Date(), 1)) ? 'Demain' : App.frDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
 
   function renderAgenda(box, days, rerender) {
     const list = upcoming(days).slice(0, 12);
@@ -703,6 +733,8 @@
     box.querySelectorAll('[data-i]').forEach((it) => it.onclick = () => { const o = list[+it.dataset.i]; editEvent(events().find((x) => x.id === o.ev.id), App.dateKey(o.day), null, rerender); });
     box.querySelectorAll('[data-t]').forEach((it) => it.onclick = () => { const o = tasks[+it.dataset.t]; if (o.t.onOpen) o.t.onOpen(); });
   }
+
+  const isWeekend = (d) => d.getDay() % 6 === 0;
 
   function renderMonth(box, rerender) {
     const p = prefs();
@@ -719,22 +751,23 @@
       if (wn && i % 7 === 0) html += `<div class="cal-wn">${isoWeek(addDays(d, 3))}</div>`;
       const evs = eventsOn(d); const src = sourceItemsOn(d); const hol = holidayOn(d);
       const max = 3;
-      html += `<div class="cal-cell ${d.getMonth() !== cursor.getMonth() ? 'out' : ''} ${sameDay(d, today) ? 'today' : ''} ${hol ? 'hol' : ''}" data-d="${App.dateKey(d)}">
+      html += `<div class="cal-cell ${isWeekend(d) ? 'we' : ''} ${d.getMonth() !== cursor.getMonth() ? 'out' : ''} ${sameDay(d, today) ? 'today' : ''} ${hol ? 'hol' : ''}" data-d="${App.dateKey(d)}">
         <div class="cal-num">${d.getDate()}</div>
         ${hol ? `<div class="cal-hol" title="Jour férié">${App.esc(hol)}</div>` : ''}
         ${evs.slice(0, max).map((e) => `<div class="cal-ev ${e.endDate ? 'multi' : ''}" data-ev="${e.id}" style="--c:${catOf(e.cat).color}" title="${App.esc(e.title)}">${e.allDay ? '' : '<span class="faint">' + e.start + '</span> '}${App.esc(e.title)}</div>`).join('')}
         ${src.slice(0, Math.max(0, max - evs.length)).map((t, k) => `<div class="cal-ev src ${t.done ? 'done' : ''}" data-src="${k}" style="--c:${t.color || 'var(--muted)'}">${App.esc(t.title)}</div>`).join('')}
-        ${evs.length + src.length > max ? `<div class="cal-more">+${evs.length + src.length - max} autre(s)</div>` : ''}</div>`;
+        ${evs.length + src.length > max ? `<div class="cal-more">+${evs.length + src.length - max}<span> autre${evs.length + src.length - max > 1 ? 's' : ''}</span></div>` : ''}</div>`;
     }
     box.innerHTML = html + '</div>';
-    box.querySelectorAll('.cal-cell').forEach((c) => c.onclick = (e) => {
+    box.firstElementChild.onclick = (e) => {
+      const c = e.target.closest('.cal-cell'); if (!c) return;
       const evEl = e.target.closest('[data-ev]');
       if (evEl) return editEvent(events().find((x) => x.id === evEl.dataset.ev), c.dataset.d, null, rerender);
       const srcEl = e.target.closest('[data-src]');
       if (srcEl) { const it = sourceItemsOn(App.parseKey(c.dataset.d))[+srcEl.dataset.src]; return it && it.onOpen && it.onOpen(); }
-      if (window.innerWidth < 640 || e.target.closest('.cal-more')) { cursor = App.parseKey(c.dataset.d); view = 'day'; return rerender(); }
+      if (window.innerWidth < 640 || e.target.closest('.cal-more')) { cursor = App.parseKey(c.dataset.d); view = 'day'; motion = 'zoom'; return rerender(); }
       editEvent(null, c.dataset.d, null, rerender);
-    });
+    };
   }
 
   /** Vue liste : 30 prochains jours (puis plus loin à la demande), ou résultats de recherche sur tous les évènements */
@@ -747,13 +780,13 @@
       let html = '';
       if (q) {
         const found = events().filter((e) => App.normalize(e.title + ' ' + (e.loc || '') + ' ' + (e.notes || '')).includes(q));
-        html = found.length ? found.sort((a, b) => a.date < b.date ? 1 : -1).map((e) => `<div class="agenda-item" data-ev="${e.id}" style="--c:${catOf(e.cat).color}"><div class="agenda-bar"></div><div><div class="agenda-time">${App.parseKey(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })} · ${timeLabel(e)}${e.repeat && e.repeat !== 'none' ? ' · ' + App.esc(describeRepeat(e)) : ''}</div><div style="font-weight:600">${App.esc(e.title)}</div>${e.loc ? `<div class="small muted">${App.esc(e.loc)}</div>` : ''}</div></div>`).join('') : '<div class="empty">Aucun résultat</div>';
+        html = found.length ? found.sort((a, b) => a.date < b.date ? 1 : -1).map((e) => `<div class="agenda-item" data-ev="${e.id}" style="--c:${catOf(e.cat).color}"><div class="agenda-bar"></div><div><div class="agenda-time">${App.frDate(App.parseKey(e.date), { day: 'numeric', month: 'short', year: 'numeric' })} · ${timeLabel(e)}${e.repeat && e.repeat !== 'none' ? ' · ' + App.esc(describeRepeat(e)) : ''}</div><div style="font-weight:600">${App.esc(e.title)}</div>${e.loc ? `<div class="small muted">${App.esc(e.loc)}</div>` : ''}</div></div>`).join('') : '<div class="empty">Aucun résultat</div>';
       } else {
         const today = new Date();
         for (let i = 0; i < span; i++) {
           const d = addDays(today, i); const evs = eventsOn(d); const hol = holidayOn(d); const src = sourceItemsOn(d);
           if (!evs.length && !hol && !src.length) continue;
-          html += `<div class="cal-list-day ${i === 0 ? 'today' : ''}"><div class="cal-list-date"><b>${d.getDate()}</b><span>${DOW[d.getDay()]} ${d.toLocaleDateString('fr-FR', { month: 'short' })}</span></div><div style="flex:1">
+          html += `<div class="cal-list-day ${i === 0 ? 'today' : ''}"><div class="cal-list-date"><b>${d.getDate()}</b><span>${DOW[d.getDay()]} ${App.frDate(d, { month: 'short' })}</span></div><div style="flex:1">
             ${hol ? `<div class="cal-hol" style="margin-bottom:4px">${App.esc(hol)}</div>` : ''}
             ${evs.map((e) => `<div class="agenda-item" data-ev="${e.id}" data-d="${App.dateKey(d)}" style="--c:${catOf(e.cat).color}"><div class="agenda-bar"></div><div><div class="agenda-time">${timeLabel(e)}${e.repeat && e.repeat !== 'none' ? ' · ' + App.icon('repeat', 12) : ''}</div><div style="font-weight:600">${App.esc(e.title)}</div>${e.loc ? `<div class="small muted">${App.esc(e.loc)}</div>` : ''}</div></div>`).join('')}
             ${src.map((t, k) => `<div class="agenda-item" data-src="${k}" data-d="${App.dateKey(d)}" style="--c:${t.color || 'var(--muted)'}"><div class="agenda-bar" style="opacity:.6"></div><div><div class="agenda-time">${App.esc(t.kind || 'tâche')}</div><div class="${t.done ? 'faint' : ''}" style="${t.done ? 'text-decoration:line-through' : ''}">${App.esc(t.title)}</div></div></div>`).join('')}
@@ -771,113 +804,152 @@
     draw();
   }
 
+  /** Place les évènements d'une journée : ceux qui se chevauchent se partagent la largeur, les autres la gardent en entier. */
+  function layoutDay(evs) {
+    const out = []; let group = [], lanes = [], until = -1;
+    const close = () => { group.forEach((o) => { o.n = lanes.length; }); group = []; lanes = []; until = -1; };
+    evs.forEach((e) => {
+      const s = toMin(e.start), f = Math.min(DAY, Math.max(s + 30, e.end ? toMin(e.end) : s + 60));
+      if (s >= until) close();
+      let lane = lanes.findIndex((le) => le <= s); if (lane < 0) lane = lanes.length;
+      lanes[lane] = f; until = Math.max(until, f);
+      const o = { e, s, f, lane }; group.push(o); out.push(o);
+    });
+    close(); return out;
+  }
+  const DAY = 24 * 60;
+
+  /** Vues semaine et jour : toujours de minuit à minuit, ouvertes à l'heure utile. */
   function renderTimeGrid(box, nDays, rerender) {
-    const p = prefs();
-    const H = p.hourHeight, start = p.dayStart, end = p.dayEnd;
+    const p = prefs(), H = +p.hourHeight || DEFAULT_PREFS.hourHeight, px = (min) => min / 60 * H;
     const first = nDays === 7 ? startOfWeek(cursor) : midnight(cursor);
     const days = Array.from({ length: nDays }, (_, i) => addDays(first, i));
-    const cols = '56px repeat(' + nDays + ', 1fr)';
-    const today = new Date();
-    let html = `<div class="cal-week"><div class="cal-week-head" style="grid-template-columns:${cols}"><div class="small faint" style="align-self:center">${p.showWeekNumbers ? 'S' + isoWeek(first) : ''}</div>` +
-      days.map((d) => `<div data-d="${App.dateKey(d)}" class="${sameDay(d, today) ? 'today' : ''}">${DOW[d.getDay()]}<b>${d.getDate()}</b></div>`).join('') + '</div>';
-    html += `<div class="cal-allday" style="grid-template-columns:${cols}"><div class="cal-hour" style="transform:none;padding-top:4px">jour</div>` +
-      days.map((d) => { const hol = holidayOn(d); return '<div>' + (hol ? `<div class="cal-hol">${App.esc(hol)}</div>` : '') + eventsOn(d).filter((e) => e.allDay).map((e) => `<div class="cal-ev" data-ev="${e.id}" data-d="${App.dateKey(d)}" style="--c:${catOf(e.cat).color}">${App.esc(e.title)}</div>`).join('') + sourceItemsOn(d).map((t, k) => `<div class="cal-ev src ${t.done ? 'done' : ''}" data-src="${k}" data-d="${App.dateKey(d)}" style="--c:${t.color || 'var(--muted)'}">${App.esc(t.title)}</div>`).join('') + '</div>'; }).join('') + '</div>';
-    html += `<div class="cal-scroll"><div class="cal-body" style="grid-template-columns:${cols};height:${(end - start) * H}px"><div class="cal-hours">`;
-    for (let h = start; h < end; h++) html += `<div class="cal-hour" style="height:${H}px">${h === start ? '' : App.pad(h) + ':00'}</div>`;
-    html += '</div>';
-    days.forEach((d) => {
-      const evs = eventsOn(d).filter((e) => !e.allDay);
-      // Mise en colonnes des évènements qui se chevauchent
-      const placed = []; const lanes = [];
-      evs.forEach((e) => {
-        const s = toMin(e.start), f = Math.max(s + 30, e.end ? toMin(e.end) : s + 60);
-        let lane = lanes.findIndex((le) => le <= s); if (lane < 0) { lane = lanes.length; lanes.push(0); }
-        lanes[lane] = f; placed.push({ e, s, f, lane });
-      });
-      const nl = Math.max(1, lanes.length);
-      html += `<div class="cal-col ${sameDay(d, today) ? 'today' : ''}" data-d="${App.dateKey(d)}" style="background-size:100% ${H}px">` +
-        placed.map(({ e, s, f, lane }) => {
-          const top = (s - start * 60) / 60 * H, hgt = Math.max(20, (f - s) / 60 * H - 2);
-          if (f <= start * 60 || s >= end * 60) return '';
-          return `<div class="cal-block" data-ev="${e.id}" data-d="${App.dateKey(d)}" style="--c:${catOf(e.cat).color};top:${top}px;height:${hgt}px;left:calc(${lane / nl * 100}% + 3px);width:calc(${100 / nl}% - 6px);right:auto"><b>${App.esc(e.title)}</b><span>${timeLabel(e)}${e.loc ? ' · ' + App.esc(e.loc) : ''}</span><i class="cal-resize" aria-hidden="true"></i></div>`;
-        }).join('') +
-        (sameDay(d, today) ? `<div class="cal-now" style="top:${((today.getHours() * 60 + today.getMinutes()) - start * 60) / 60 * H}px"></div>` : '') + '</div>';
-    });
-    box.innerHTML = html + '</div></div></div>';
+    const today = new Date(), nowMin = () => { const t = new Date(); return t.getHours() * 60 + t.getMinutes(); };
+    const info = days.map((d) => { const all = eventsOn(d); return { d, key: App.dateKey(d), today: sameDay(d, today), hol: holidayOn(d), full: all.filter((e) => e.allDay), placed: layoutDay(all.filter((e) => !e.allDay)), src: sourceItemsOn(d) }; });
+    const spots = []; // haut et bas de chaque bloc, pour signaler ceux qui sont hors de l'écran
 
-    const scroller = box.querySelector('.cal-scroll');
-    const nowMin = today.getHours() * 60 + today.getMinutes();
-    scroller.scrollTop = Math.max(0, (Math.max(nowMin, (start + 1) * 60) - start * 60 - 90) / 60 * H);
-    box.querySelectorAll('.cal-week-head [data-d]').forEach((h) => h.onclick = () => { cursor = App.parseKey(h.dataset.d); view = 'day'; rerender(); });
-    box.querySelectorAll('.cal-allday [data-ev]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); editEvent(events().find((x) => x.id === b.dataset.ev), b.dataset.d, null, rerender); });
-    box.querySelectorAll('[data-src]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); const t = sourceItemsOn(App.parseKey(b.dataset.d))[+b.dataset.src]; if (t && t.onOpen) t.onOpen(); });
-    box.querySelectorAll('.cal-col').forEach((c) => c.onclick = (e) => {
-      if (e.target !== c) return;
-      const y = e.offsetY; const mins = start * 60 + Math.floor(y / H * 2) * 30;
-      editEvent(null, c.dataset.d, fromMin(mins), rerender);
-    });
-    enableDrag(box, days, H, start, rerender);
-    clearInterval(nowTimer);
-    nowTimer = setInterval(() => { const line = box.querySelector('.cal-now'); if (!line) return; const t = new Date(); line.style.top = ((t.getHours() * 60 + t.getMinutes()) - start * 60) / 60 * H + 'px'; }, 60000);
+    const head = info.map((o) => `<div data-d="${o.key}" class="${o.today ? 'today' : ''} ${isWeekend(o.d) ? 'we' : ''}">${DOW[o.d.getDay()]}<b>${o.d.getDate()}</b></div>`).join('');
+    const allDay = info.map((o) => `<div>${o.hol ? `<div class="cal-hol">${App.esc(o.hol)}</div>` : ''}${o.full.map((e) => `<div class="cal-ev" data-ev="${e.id}" data-d="${o.key}" style="--c:${catOf(e.cat).color}">${App.esc(e.title)}</div>`).join('')}${o.src.map((t, k) => `<div class="cal-ev src ${t.done ? 'done' : ''}" data-src="${k}" data-d="${o.key}" style="--c:${t.color || 'var(--muted)'}">${App.esc(t.title)}</div>`).join('')}</div>`).join('');
+    const hours = Array.from({ length: 24 }, (_, h) => `<div class="cal-hour">${App.pad(h)}:00</div>`).join('');
+    const cols = info.map((o) => `<div class="cal-col ${o.today ? 'today' : ''} ${isWeekend(o.d) ? 'we' : ''}" data-d="${o.key}">${o.placed.map(({ e, s, f, lane, n }) => {
+      const h = Math.max(20, px(f - s) - 2), top = Math.min(px(s), px(DAY) - h); spots.push([top, top + h]);
+      return `<div class="cal-block ${h < 38 ? 'thin' : h < 62 ? 'short' : ''}" data-ev="${e.id}" data-d="${o.key}" title="${App.esc(e.title)}" style="--c:${catOf(e.cat).color};top:${top}px;height:${h}px;left:calc(${lane / n * 100}% + 3px);width:calc(${100 / n}% - 6px);right:auto"><b>${App.esc(e.title)}</b><span>${timeLabel(e).replace(' – ', '–')}${e.loc ? ' · ' + App.esc(e.loc) : ''}</span><i class="cal-resize" aria-hidden="true"></i></div>`;
+    }).join('')}${o.today ? `<div class="cal-now" style="top:${px(nowMin())}px"></div>` : ''}</div>`).join('');
+
+    box.innerHTML = `<div class="cal-week ${nDays === 1 ? 'cal-day' : ''}" style="--h:${H}px;--n:${nDays}">
+      <div class="cal-week-head"><div class="small faint" style="align-self:center">${p.showWeekNumbers ? 'S' + isoWeek(first) : ''}</div>${head}</div>
+      <div class="cal-allday"><div class="cal-hour">jour</div>${allDay}</div>
+      <div class="cal-frame"><div class="cal-scroll"><div class="cal-body"><div class="cal-hours">${hours}</div>${cols}</div></div>
+        <button type="button" class="cal-off up"></button><button type="button" class="cal-off down"></button></div></div>`;
+
+    const scroller = box.querySelector('.cal-scroll'), up = box.querySelector('.cal-off.up'), down = box.querySelector('.cal-off.down');
+    box.firstElementChild.style.setProperty('--bar', scroller.offsetWidth - scroller.clientWidth + 'px'); // place de la barre de défilement : jours et colonnes alignés
+    const hasToday = info.some((o) => o.today);
+    if (gridHour == null) gridHour = Math.max(0, hasToday ? nowMin() / 60 - 1.5 : (+p.dayStart || 0) - 0.25);
+    scroller.scrollTop = gridHour * H;
+
+    // Évènements au-dessus ou au-dessous de la partie visible : un bouton y mène
+    const hint = (btn, list, word, to) => { btn.classList.toggle('show', list.length > 0); btn.tabIndex = list.length ? 0 : -1; if (list.length) { btn.textContent = list.length + ' plus ' + word; btn.dataset.to = to; } };
+    let asked = false;
+    const onScroll = () => {
+      asked = false; if (!scroller.isConnected) return;
+      const y = scroller.scrollTop, end = y + scroller.clientHeight; gridHour = y / H;
+      const before = spots.filter((o) => o[1] <= y + 4), after = spots.filter((o) => o[0] >= end - 4);
+      hint(up, before, 'tôt', Math.max(...before.map((o) => o[0])) - 30);
+      hint(down, after, 'tard', Math.min(...after.map((o) => o[1])) + 50 - scroller.clientHeight);
+    };
+    onScroll();
+    scroller.addEventListener('scroll', () => { if (!asked) { asked = true; requestAnimationFrame(onScroll); } }, { passive: true });
+
+    box.firstElementChild.onclick = (e) => {
+      const t = e.target;
+      const off = t.closest('.cal-off'); if (off) { scroller.scrollTo({ top: +off.dataset.to, behavior: 'smooth' }); return; }
+      const day = t.closest('.cal-week-head [data-d]'); if (day) { cursor = App.parseKey(day.dataset.d); if (view !== 'day') { view = 'day'; motion = 'zoom'; } rerender(); return; }
+      const src = t.closest('[data-src]'); if (src) { const it = sourceItemsOn(App.parseKey(src.dataset.d))[+src.dataset.src]; if (it && it.onOpen) it.onOpen(); return; }
+      const ev = t.closest('.cal-allday [data-ev]'); if (ev) { editEvent(events().find((x) => x.id === ev.dataset.ev), ev.dataset.d, null, rerender); return; }
+      if (t.classList.contains('cal-col') && Date.now() - dragEnd > 350) editEvent(null, t.dataset.d, fromMin(Math.floor(e.offsetY / H * 2) * 30), rerender);
+    };
+    enableDrag(box, scroller, days, H, rerender);
+    if (hasToday) nowTimer = setInterval(() => { const line = box.querySelector('.cal-now'); if (line) line.style.top = px(nowMin()) + 'px'; }, 60000);
   }
 
   /** Glisser un bloc pour le déplacer (heure et jour), tirer son bord bas pour changer la durée. Pas de 15 min. */
-  function enableDrag(box, days, H, start, rerender) {
-    const colsEls = [...box.querySelectorAll('.cal-col')];
-    box.querySelectorAll('.cal-block').forEach((blk) => {
-      blk.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
-        const resize = e.target.classList.contains('cal-resize');
-        const ev = events().find((x) => x.id === blk.dataset.ev); if (!ev) return;
-        const x0 = e.clientX, y0 = e.clientY; const top0 = parseFloat(blk.style.top), h0 = parseFloat(blk.style.height);
-        const colW = colsEls[0].getBoundingClientRect().width; const di0 = days.findIndex((d) => App.dateKey(d) === blk.dataset.d);
-        let moved = false, dMin = 0, dDay = 0, timer = null, armed = e.pointerType === 'mouse';
-        // Sur écran tactile, il faut un appui maintenu (300 ms) pour déplacer, sinon on fait défiler
-        if (!armed) timer = setTimeout(() => { armed = true; blk.classList.add('dragging'); if (navigator.vibrate) navigator.vibrate(10); }, 300);
-        const onMove = (m) => {
-          const dx = m.clientX - x0, dy = m.clientY - y0;
-          if (!armed) { if (Math.abs(dx) + Math.abs(dy) > 8) { clearTimeout(timer); cleanup(); } return; }
-          if (!moved && Math.abs(dx) + Math.abs(dy) < 5) return;
-          moved = true; m.preventDefault(); blk.classList.add('dragging');
-          dMin = Math.round(dy / H * 4) * 15;
-          if (resize) { blk.style.height = Math.max(H / 4, h0 + dMin / 60 * H) + 'px'; return; }
-          dDay = Math.max(-di0, Math.min(days.length - 1 - di0, Math.round(dx / colW)));
-          blk.style.top = (top0 + dMin / 60 * H) + 'px'; blk.style.transform = 'translateX(' + dDay * colW + 'px)';
-          const s = toMin(ev.start) + dMin; blk.querySelector('span').textContent = fromMin(s) + (ev.end ? ' – ' + fromMin(toMin(ev.end) + dMin) : '');
+  let dragEnd = 0; // fin du dernier glissement : le clic qui suit ne doit pas créer d'évènement
+  function enableDrag(box, scroller, days, H, rerender) {
+    let armedTouch = false;
+    // Au doigt : une fois l'appui long reconnu, on bloque le défilement (sinon iOS annule le glissement)
+    scroller.addEventListener('touchmove', (e) => { if (armedTouch && e.cancelable) e.preventDefault(); }, { passive: false });
+    scroller.addEventListener('contextmenu', (e) => { if (armedTouch) e.preventDefault(); });
+    scroller.addEventListener('pointerdown', (e) => {
+      const blk = e.target.closest('.cal-block'); if (!blk || e.button !== 0 || !e.isPrimary) return;
+      const ev = events().find((x) => x.id === blk.dataset.ev); if (!ev) return;
+      const resize = e.target.classList.contains('cal-resize'), label = blk.querySelector('span');
+      const x0 = e.clientX, y0 = e.clientY, sc0 = scroller.scrollTop, css0 = blk.style.cssText, text0 = label.textContent;
+      const top0 = parseFloat(blk.style.top), h0 = parseFloat(blk.style.height);
+      const colW = blk.parentElement.getBoundingClientRect().width, di0 = days.findIndex((d) => App.dateKey(d) === blk.dataset.d);
+      const s0 = toMin(ev.start), e0 = Math.max(s0 + 15, ev.end ? toMin(ev.end) : s0 + 60);
+      const room = Math.max(0, Math.floor((DAY - e0) / 15) * 15); // place restante avant minuit
+      let moved = false, dMin = 0, dDay = 0, last = e, loop = 0, armed = e.pointerType === 'mouse';
+      // Sur écran tactile, il faut un appui maintenu (300 ms) pour déplacer, sinon on fait défiler
+      const timer = armed ? 0 : setTimeout(() => { armed = armedTouch = true; blk.classList.add('dragging'); if (navigator.vibrate) navigator.vibrate(10); }, 300);
+      const place = () => {
+        const dy = last.clientY - y0 + scroller.scrollTop - sc0;
+        dMin = Math.min(room, Math.max(resize ? s0 + 15 - e0 : -s0, Math.round(dy / H * 4) * 15));
+        if (resize) { blk.style.height = Math.max(20, h0 + dMin / 60 * H) + 'px'; label.textContent = fromMin(s0) + '–' + fromMin(e0 + dMin); return; }
+        dDay = Math.max(-di0, Math.min(days.length - 1 - di0, Math.round((last.clientX - x0) / colW)));
+        blk.style.top = (top0 + dMin / 60 * H) + 'px'; blk.style.transform = 'translateX(' + dDay * colW + 'px)';
+        label.textContent = fromMin(s0 + dMin) + (ev.end ? '–' + fromMin(e0 + dMin) : '');
+      };
+      const edge = () => { // près du bord, la grille défile toute seule
+        const r = scroller.getBoundingClientRect(), y = last.clientY, v = y < r.top + 36 ? -7 : y > r.bottom - 36 ? 7 : 0;
+        if (v) { scroller.scrollTop += v; place(); }
+        loop = requestAnimationFrame(edge);
+      };
+      const onMove = (m) => {
+        if (m.pointerId !== e.pointerId) return;
+        const far = Math.abs(m.clientX - x0) + Math.abs(m.clientY - y0);
+        if (!armed) { if (far > 8) stop(); return; }
+        if (!moved && far < 5) return;
+        last = m; if (!moved) { moved = true; blk.classList.add('dragging'); loop = requestAnimationFrame(edge); }
+        place();
+      };
+      const stop = () => {
+        clearTimeout(timer); cancelAnimationFrame(loop); armedTouch = false; blk.classList.remove('dragging');
+        document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', onCancel);
+      };
+      const onCancel = (c) => { if (c.pointerId !== e.pointerId) return; stop(); blk.style.cssText = css0; label.textContent = text0; };
+      const onUp = (u) => {
+        if (u.pointerId !== e.pointerId) return;
+        stop(); if (!blk.isConnected) return;
+        if (!moved) { editEvent(ev, blk.dataset.d, null, rerender); return; }
+        dragEnd = Date.now();
+        if (!dMin && !dDay) { blk.style.cssText = css0; label.textContent = text0; return; }
+        const apply = (target) => {
+          if (resize) target.end = fromMin(e0 + dMin);
+          else { target.start = fromMin(s0 + dMin); if (ev.end) target.end = fromMin(e0 + dMin); }
+          return target;
         };
-        const cleanup = () => { clearTimeout(timer); document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', cleanup); blk.classList.remove('dragging'); };
-        const onUp = () => {
-          cleanup();
-          if (!moved) { editEvent(ev, blk.dataset.d, null, rerender); return; }
-          const isSeries = ev.repeat && ev.repeat !== 'none';
-          const apply = (target) => {
-            const dur = (ev.end ? toMin(ev.end) : toMin(ev.start) + 60) - toMin(ev.start);
-            if (resize) target.end = fromMin(toMin(ev.start) + Math.max(15, dur + dMin));
-            else { target.start = fromMin(toMin(ev.start) + dMin); if (ev.end) target.end = fromMin(toMin(ev.end) + dMin); }
-            return target;
-          };
-          if (!isSeries) {
-            const upd = apply(Object.assign({}, ev)); if (!resize && dDay) upd.date = App.dateKey(addDays(App.parseKey(ev.date), dDay));
-            saveEvent(upd); rerender(); return;
+        if (!ev.repeat || ev.repeat === 'none') {
+          const upd = apply(Object.assign({}, ev)); if (dDay) upd.date = App.dateKey(addDays(App.parseKey(ev.date), dDay));
+          saveEvent(upd); rerender(); return;
+        }
+        // Série : déplacer seulement cette occurrence (exception + évènement unique) ou toute la série (heure uniquement)
+        const occ = blk.dataset.d;
+        scopeAsk('Déplacer l\'évènement récurrent', true, (scope) => {
+          if (scope === 'one') {
+            skipDay(ev.id, occ);
+            saveEvent(asSingle(apply(Object.assign({}, ev, { id: App.uid(), repeat: 'none', date: App.dateKey(addDays(App.parseKey(occ), dDay)) }))));
+          } else {
+            if (scope === 'following' && occ > ev.date) { endBefore(ev.id, occ); saveEvent(apply(Object.assign({}, ev, { id: App.uid(), date: occ }))); }
+            else saveEvent(apply(Object.assign({}, ev)));
+            if (dDay) App.toast('Pour une série, seul l\'horaire est déplacé (pas le jour)');
           }
-          // Série : déplacer seulement cette occurrence (exception + évènement unique) ou toute la série (heure uniquement)
-          scopeAsk('Déplacer l\'évènement récurrent', true, (scope) => {
-            if (scope === 'one') {
-              const occ = blk.dataset.d;
-              skipDay(ev.id, occ);
-              saveEvent(asSingle(apply(Object.assign({}, ev, { id: App.uid(), repeat: 'none', date: App.dateKey(addDays(App.parseKey(occ), resize ? 0 : dDay)) }))));
-            } else if (scope === 'following' && blk.dataset.d > ev.date) {
-              endBefore(ev.id, blk.dataset.d);
-              saveEvent(apply(Object.assign({}, ev, { id: App.uid(), date: blk.dataset.d })));
-            } else saveEvent(apply(Object.assign({}, ev)));
-            rerender();
-          }, rerender);
-          if (!resize && dDay) App.toast('Pour une série, seul l\'horaire est déplacé (pas le jour)');
-        };
-        document.addEventListener('pointermove', onMove, { passive: false });
-        document.addEventListener('pointerup', onUp);
-        document.addEventListener('pointercancel', cleanup);
-      });
+          rerender();
+        }, rerender);
+      };
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onCancel);
     });
   }
 
@@ -897,7 +969,7 @@
       remindTimer = setInterval(checkReminders, 30000);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminders(); });
     },
-    destroy() { clearInterval(nowTimer); },
+    destroy() { clearInterval(nowTimer); gridHour = null; },
     widget(el) {
       const today = new Date();
       const p = prefs();
@@ -913,7 +985,7 @@
       }
       mini += '</div>';
       el.innerHTML = `<div style="display:grid;grid-template-columns:minmax(min(200px,100%),1fr) 1.3fr;gap:20px" class="cal-w">
-        <div><div style="font-weight:700;margin-bottom:6px;text-transform:capitalize">${today.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>${mini}</div>
+        <div><div style="font-weight:700;margin-bottom:6px;text-transform:capitalize">${App.frDate(today, { month: 'long', year: 'numeric' })}</div>${mini}</div>
         <div><div style="font-weight:700;margin-bottom:6px">Prochains évènements</div><div id="w-agenda"></div>
         <div class="cal-quick sm" style="margin-top:8px"><input type="text" id="w-quick" placeholder="Ajout rapide : « Dentiste jeudi 14h »" autocomplete="off"></div></div></div>`;
       if (window.innerWidth < 640) el.querySelector('.cal-w').style.gridTemplateColumns = '1fr';
