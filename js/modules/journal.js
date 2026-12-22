@@ -65,9 +65,11 @@
     return n;
   }
 
-  let tab = 'today', day = null, q = '';
-  function render(el) {
-    if (!day) day = td();
+  let tab = 'today', day = null, q = '', lastToday = null;
+  function render(el, params) {
+    // params : arrivée sur la page. Si l'on était sur « aujourd'hui » et que la date a changé, on suit.
+    if (!day || (params && day === lastToday)) day = td();
+    lastToday = td();
     el.innerHTML = `
       <div class="page-head"><div><h1>Journal</h1><div class="sub">${Object.keys(entries()).length} page(s)${streak() > 1 ? ' · ' + streak() + ' jours d\'affilée' : ''}</div></div></div>
       <div class="tabs" id="jr-tabs">${[['today', 'Écrire'], ['history', 'Relire'], ['mood', 'Humeur']].map(([a, b]) => `<button data-t="${a}" class="${a === tab ? 'on' : ''}">${b}</button>`).join('')}</div>
@@ -81,11 +83,12 @@
   }
 
   function writeView(main, rerender) {
-    const e = Object.assign({ grat: ['', '', ''], tags: [], text: '' }, entries()[day] || {});
+    const all = entries(), shown = day; // « shown » : la page affichée, même si « day » change avant l'enregistrement
+    const e = Object.assign({ grat: ['', '', ''], tags: [], text: '' }, all[day] || {});
     const d = App.parseKey(day);
     // « Il y a un an » : relire une ancienne page renforce la mémoire autobiographique
-    const past = [365, 180, 30, 7].map((n) => [n, addDays(day, -n)]).filter(([, k]) => entries()[k] && (entries()[k].text || '').trim());
-    const extraTags = [...new Set(Object.values(entries()).flatMap((x) => x.tags || []))].filter((t) => !TAGS.includes(t));
+    const past = [365, 180, 30, 7].map((n) => [n, addDays(day, -n)]).filter(([, k]) => all[k] && (all[k].text || '').trim());
+    const extraTags = [...new Set(Object.values(all).flatMap((x) => x.tags || []))].filter((t) => !TAGS.includes(t));
     main.innerHTML = `
       <div class="row" style="margin-bottom:14px"><button class="icon-btn" id="jr-prev">${App.icon('left')}</button>
         <div style="font-family:var(--font-display);font-size:20px;text-transform:capitalize">${day === td() ? 'Aujourd\'hui' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
@@ -103,7 +106,7 @@
         <div class="card jr-write"><div class="jr-prompt">${App.icon('pen', 15)} ${App.esc(promptFor(day))}</div>
           <textarea id="jr-text" placeholder="Écrivez librement… (enregistrement automatique)">${App.esc(e.text || '')}</textarea>
           <div class="small faint" id="jr-count"></div>
-          ${past.length ? `<div class="jr-past">${past.map(([n, k]) => `<button class="jr-pastbtn" data-k="${k}"><b>${n === 365 ? 'Il y a un an' : n === 180 ? 'Il y a 6 mois' : n === 30 ? 'Il y a un mois' : 'Il y a une semaine'}</b><span>${App.esc(entries()[k].text.slice(0, 110))}${entries()[k].text.length > 110 ? '…' : ''}</span></button>`).join('')}</div>` : ''}
+          ${past.length ? `<div class="jr-past">${past.map(([n, k]) => `<button class="jr-pastbtn" data-k="${k}"><b>${n === 365 ? 'Il y a un an' : n === 180 ? 'Il y a 6 mois' : n === 30 ? 'Il y a un mois' : 'Il y a une semaine'}</b><span>${App.esc(all[k].text.slice(0, 110))}${all[k].text.length > 110 ? '…' : ''}</span></button>`).join('')}</div>` : ''}
         </div>
       </div>`;
     const $ = (s) => main.querySelector(s);
@@ -112,15 +115,17 @@
     words();
     $('#jr-prev').onclick = () => { day = addDays(day, -1); rerender(); };
     $('#jr-next').onclick = () => { if (day < td()) { day = addDays(day, 1); rerender(); } };
-    $('#jr-mood').onclick = (ev) => { const b = ev.target.closest('[data-m]'); if (!b) return; const v = +b.dataset.m; const nv = e.mood === v ? null : v; e.mood = nv; saveEntry(day, { mood: nv }); main.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', +x.dataset.m === nv)); saved(); };
-    $('#jr-en').onclick = (ev) => { const b = ev.target.closest('[data-e]'); if (!b) return; const v = +b.dataset.e; const nv = e.energy === v ? null : v; e.energy = nv; saveEntry(day, { energy: nv }); main.querySelectorAll('[data-e]').forEach((x) => x.classList.toggle('on', nv && +x.dataset.e <= nv)); saved(); };
+    $('#jr-mood').onclick = (ev) => { const b = ev.target.closest('[data-m]'); if (!b) return; const v = +b.dataset.m; const nv = e.mood === v ? null : v; e.mood = nv; saveEntry(shown, { mood: nv }); main.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', +x.dataset.m === nv)); saved(); };
+    $('#jr-en').onclick = (ev) => { const b = ev.target.closest('[data-e]'); if (!b) return; const v = +b.dataset.e; const nv = e.energy === v ? null : v; e.energy = nv; saveEntry(shown, { energy: nv }); main.querySelectorAll('[data-e]').forEach((x) => x.classList.toggle('on', nv && +x.dataset.e <= nv)); saved(); };
     let tmr = null;
-    const deb = (fn) => { clearTimeout(tmr); tmr = setTimeout(() => { fn(); saved(); }, 500); };
-    main.querySelectorAll('.jr-grat').forEach((inp) => inp.oninput = () => deb(() => { const g = [0, 1, 2].map((i) => main.querySelector(`[data-g="${i}"]`).value); saveEntry(day, { grat: g }); }));
-    $('#jr-text').oninput = () => { words(); deb(() => saveEntry(day, { text: $('#jr-text').value })); };
-    $('#jr-text').onblur = () => { clearTimeout(tmr); saveEntry(day, { text: $('#jr-text').value }); };
-    $('#jr-tags').onclick = (ev) => { const b = ev.target.closest('[data-tag]'); if (!b) return; const t = b.dataset.tag; e.tags = e.tags.includes(t) ? e.tags.filter((x) => x !== t) : e.tags.concat(t); b.classList.toggle('on'); saveEntry(day, { tags: e.tags }); saved(); };
-    $('#jr-newtag').onkeydown = (ev) => { if (ev.key !== 'Enter') return; const t = ev.target.value.trim().toLowerCase(); if (!t) return; if (!e.tags.includes(t)) e.tags = e.tags.concat(t); saveEntry(day, { tags: e.tags }); rerender(); };
+    // gratitudes et texte s'enregistrent ensemble : un minuteur commun n'en oublie aucun
+    const saveTexts = () => saveEntry(shown, { grat: [...main.querySelectorAll('.jr-grat')].map((x) => x.value), text: $('#jr-text').value });
+    const deb = () => { clearTimeout(tmr); tmr = setTimeout(() => { saveTexts(); saved(); }, 500); };
+    main.querySelectorAll('.jr-grat').forEach((inp) => inp.oninput = deb);
+    $('#jr-text').oninput = () => { words(); deb(); };
+    $('#jr-text').onblur = () => { clearTimeout(tmr); saveTexts(); };
+    $('#jr-tags').onclick = (ev) => { const b = ev.target.closest('[data-tag]'); if (!b) return; const t = b.dataset.tag; e.tags = e.tags.includes(t) ? e.tags.filter((x) => x !== t) : e.tags.concat(t); b.classList.toggle('on'); saveEntry(shown, { tags: e.tags }); saved(); };
+    $('#jr-newtag').onkeydown = (ev) => { if (ev.key !== 'Enter') return; const t = ev.target.value.trim().toLowerCase(); if (!t) return; if (!e.tags.includes(t)) e.tags = e.tags.concat(t); saveEntry(shown, { tags: e.tags }); rerender(); };
     main.querySelectorAll('.jr-pastbtn').forEach((b) => b.onclick = () => { day = b.dataset.k; rerender(); });
     // autofocus du texte sur ordinateur uniquement (sur iPhone le clavier masquerait l'humeur)
     if (window.innerWidth > 820 && day === td()) setTimeout(() => { const t = $('#jr-text'); if (t && !t.value) t.focus(); }, 50);
@@ -179,7 +184,7 @@
     }
     const DN = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
     main.innerHTML = all.length < 2 ? `<div class="card empty"><div class="big-mark">${App.icon('chart', 26)}</div>Notez votre humeur quelques jours pour voir apparaître vos tendances.</div>` : `
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))">
         <div class="card"><div class="card-title">30 derniers jours</div>${svg}<div class="row small faint" style="justify-content:space-between"><span>${App.parseKey(days[0]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span><span>aujourd'hui</span></div></div>
         <div class="card"><div class="card-title">Par jour de la semaine</div>${wd.map(([w, a]) => `<div class="jr-bar"><span>${DN[w]}</span><div class="progress"><i style="width:${a ? (a - 1) / 4 * 100 : 0}%;background:${a ? moodC(Math.round(a)) : 'transparent'}"></i></div><span class="small faint">${a ? a.toFixed(1) : '—'}</span></div>`).join('')}</div>
         <div class="card"><div class="card-title">Ce qui accompagne vos bons jours</div>${tagRows.length ? tagRows.slice(0, 10).map(([t, a, n]) => `<div class="jr-bar"><span>${App.esc(t)}</span><div class="progress"><i style="width:${(a - 1) / 4 * 100}%;background:${moodC(Math.round(a))}"></i></div><span class="small ${a > base + 0.2 ? '' : 'faint'}" style="${a > base + 0.2 ? 'color:#3d7a5a' : a < base - 0.2 ? 'color:#9a3f5a' : ''}">${a.toFixed(1)}</span></div>`).join('') + `<p class="small faint">Moyenne générale : ${base.toFixed(1)}. Étiquettes utilisées au moins 3 fois. Corrélation ≠ causalité !</p>` : '<p class="small muted">Ajoutez des étiquettes à vos pages (sport, bien dormi…) pour voir lesquelles vont avec vos meilleurs jours.</p>'}${focusLine}</div>
@@ -205,5 +210,4 @@
     },
     widgetData() { const e = entries()[td()] || {}; return { mood: e.mood || null, written: !!(e.text || '').trim(), streak: streak(), prompt: promptFor(td()) }; },
   });
-  App.journal = { entries };
 })();

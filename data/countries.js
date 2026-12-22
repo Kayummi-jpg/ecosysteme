@@ -19,7 +19,7 @@ window.ECO_COUNTRIES = [
   ["ci", "384", "Côte d'Ivoire", "Yamoussoukro", "Afrique", "Abidjan est la capitale économique."],
   ["dj", "262", "Djibouti", "Djibouti", "Afrique"],
   ["eg", "818", "Égypte", "Le Caire|Caire", "Afrique"],
-  ["gq", "226", "Guinée équatoriale", "Malabo", "Afrique", "Une nouvelle capitale, Ciudad de la Paz, est en construction."],
+  ["gq", "226", "Guinée équatoriale", "Ciudad de la Paz", "Afrique", "Capitale depuis janvier 2026, à la place de Malabo."],
   ["er", "232", "Érythrée", "Asmara", "Afrique"],
   ["sz", "748", "Eswatini", "Mbabane", "Afrique", "Lobamba est la capitale royale et législative."],
   ["et", "231", "Éthiopie", "Addis-Abeba|Addis Abeba", "Afrique"],

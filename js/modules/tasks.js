@@ -19,9 +19,9 @@
   ];
   const REP = { none: 'Jamais', daily: 'Chaque jour', weekdays: 'Jours ouvrés', weekly: 'Chaque semaine', monthly: 'Chaque mois', yearly: 'Chaque année' };
 
-  const lists = () => S.get('lists', DEFAULT_LISTS);
+  const lists = () => S.peek('lists', DEFAULT_LISTS);
   const listOf = (id) => lists().find((l) => l.id === id) || lists()[0];
-  const items = () => S.get('items', []);
+  const items = () => S.peek('items', []);
   const save = (t) => S.update('items', [], (l) => l.filter((x) => x.id !== t.id).concat(t));
   const remove = (id) => S.update('items', [], (l) => l.filter((x) => x.id !== id));
   const today = () => App.dateKey();
@@ -30,31 +30,35 @@
   const sortTasks = (a, b) => (a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1
     : prioRank(a.prio) - prioRank(b.prio) || (a.time || '99') .localeCompare(b.time || '99') || a.created - b.created;
 
-  /** Prochaine échéance d'une tâche récurrente */
+  /** Prochaine échéance d'une tâche récurrente : toujours après aujourd'hui, au même rythme */
   function nextDue(t) {
-    const base = t.due && t.due > today() ? t.due : (t.due || today());
-    const d = App.parseKey(base);
-    switch (t.repeat) {
-      case 'daily': d.setDate(d.getDate() + 1); break;
-      case 'weekdays': do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6); break;
-      case 'weekly': d.setDate(d.getDate() + 7); break;
-      case 'monthly': d.setMonth(d.getMonth() + 1); break;
-      case 'yearly': d.setFullYear(d.getFullYear() + 1); break;
-    }
+    const base = App.parseKey(t.due || today());
+    const d = new Date(base);
+    let k = 0;
+    do {
+      k++;
+      if (t.repeat === 'monthly' || t.repeat === 'yearly') {
+        // le 31 ou le 29 février : dernier jour du mois quand il est plus court
+        const y = base.getFullYear(), m = base.getMonth() + k * (t.repeat === 'yearly' ? 12 : 1);
+        d.setTime(new Date(y, m, Math.min(base.getDate(), new Date(y, m + 1, 0).getDate())));
+      } else if (t.repeat === 'weekdays') {
+        do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
+      } else d.setDate(d.getDate() + (t.repeat === 'weekly' ? 7 : 1));
+    } while (App.dateKey(d) <= today());
     return App.dateKey(d);
   }
   function toggleDone(id) {
     const t = items().find((x) => x.id === id); if (!t) return;
     if (!t.done && t.repeat && t.repeat !== 'none') {
       // tâche récurrente : on archive cette occurrence et on reprogramme
-      save(Object.assign({}, t, { due: nextDue(t), sub: (t.sub || []).map((s) => Object.assign({}, s, { d: false })) }));
+      const next = nextDue(t);
+      save(Object.assign({}, t, { due: next, sub: (t.sub || []).map((s) => Object.assign({}, s, { d: false })) }));
       const log = Object.assign({}, t, { id: App.uid(), done: true, doneAt: Date.now(), repeat: 'none', fromRepeat: t.id });
       save(log);
-      App.toast('Bien joué ! Prochaine fois : ' + App.parseKey(nextDue(t)).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' }));
+      App.toast('Bien joué ! Prochaine fois : ' + App.parseKey(next).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' }));
     } else {
       save(Object.assign({}, t, { done: !t.done, doneAt: t.done ? null : Date.now() }));
     }
-    App.emit && App.emit('tasks:changed');
   }
 
   /* ---------- Saisie rapide ---------- */
@@ -66,7 +70,7 @@
     if (m2) { const q = App.normalize(m2[1]); const l = lists().find((x) => App.normalize(x.name).startsWith(q) || x.id === q); if (l) { list = l.id; t = t.replace(m2[0], ' '); } }
     let due = null, time = null, title = t.trim();
     if (App.calendar && App.calendar.parseQuick) {
-      const r = App.calendar.parseQuick(t);
+      const r = App.calendar.parseQuick(t, { dateOnly: true });
       if (r.date || r.start) { due = r.date || today(); time = r.start; title = r.title; }
     }
     return { title: title.replace(/\s+/g, ' ').trim(), prio, list, due, time };
@@ -109,6 +113,8 @@
     const done = () => { m.close(); onDone && onDone(); };
     $('#t-save').onclick = () => {
       const title = $('#t-title').value.trim(); if (!title) { $('#t-title').focus(); return; }
+      // une étape tapée sans appuyer sur Entrée ne doit pas être perdue
+      const pending = $('#t-newsub').value.trim(); if (pending) t.sub.push({ id: App.uid(), t: pending, d: false });
       Object.assign(t, { title, due: $('#t-due').value || null, time: $('#t-time').value || null, list: $('#t-list').value, repeat: $('#t-rep').value, prio, urgent: $('#t-urg').checked, est: +$('#t-est').value || null, notes: $('#t-notes').value.trim() });
       t.sub = t.sub.filter((s) => s.t.trim());
       if (t.repeat !== 'none' && !t.due) t.due = today();
@@ -139,6 +145,7 @@
   function bindRows(box, rerender) {
     box.querySelectorAll('[data-chk]').forEach((b) => b.onclick = (e) => {
       e.stopPropagation();
+      b.disabled = true; // un double clic cocherait deux fois
       const row = b.closest('.tk-row'); row.classList.add('pop');
       setTimeout(() => { toggleDone(b.dataset.chk); rerender(); }, 180);
     });
@@ -146,7 +153,7 @@
   }
 
   /* ---------- Page ---------- */
-  let tab = 'today', listFilter = null, search = '';
+  let tab = 'today', listFilter = null, search = '', limit = 40; // limit : lignes affichées par section
   function render(el) {
     const all = items();
     const open = all.filter((t) => !t.done);
@@ -168,7 +175,7 @@
     const rerender = () => render(el);
     const $ = (s) => el.querySelector(s);
     $('#tk-add').onclick = () => edit(null, rerender, { list: listFilter || 'inbox', due: tab === 'today' ? td : null });
-    $('#tk-tabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; rerender(); } };
+    $('#tk-tabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; limit = 40; rerender(); } };
     el.querySelectorAll('[data-l]').forEach((b) => b.onclick = () => { listFilter = b.dataset.l || null; rerender(); });
     $('#tk-lists').onclick = () => manageLists(rerender);
     const q = $('#tk-quick');
@@ -192,7 +199,7 @@
     const main = $('#tk-main');
     const pool = (listFilter ? all.filter((t) => t.list === listFilter) : all);
     const openP = pool.filter((t) => !t.done).sort(sortTasks);
-    const section = (title, arr, opts) => arr.length ? `<div class="tk-sec"><div class="tk-sec-h">${title}<span class="faint">${arr.length}</span></div>${arr.map((t) => rowHtml(t, opts)).join('')}</div>` : '';
+    const section = (title, arr, opts) => arr.length ? `<div class="tk-sec"><div class="tk-sec-h">${title}<span class="faint">${arr.length}</span></div>${arr.slice(0, limit).map((t) => rowHtml(t, opts)).join('')}${arr.length > limit ? `<button class="btn sm ghost tk-more">Afficher plus (${arr.length - limit})</button>` : ''}</div>` : '';
     if (tab === 'today') {
       const l = openP.filter((t) => t.due && t.due < td), n = openP.filter((t) => t.due === td);
       const doneT = pool.filter((t) => t.done && t.doneAt && App.dateKey(new Date(t.doneAt)) === td);
@@ -236,6 +243,7 @@
       if (pb) pb.onclick = () => { const lim = Date.now() - 30 * 86400000; S.update('items', [], (l) => l.filter((t) => !t.done || (t.doneAt || 0) > lim)); rerender(); };
     }
     bindRows(main, rerender);
+    main.querySelectorAll('.tk-more').forEach((b) => b.onclick = () => { limit += 100; rerender(); });
   }
 
   function manageLists(onDone) {
@@ -252,7 +260,7 @@
     draw();
     m.el.querySelector('#ml-add').onclick = () => { ls.push({ id: App.uid(), name: 'Nouvelle liste', color: App.ACCENTS[ls.length % App.ACCENTS.length] }); draw(); };
     m.el.querySelector('#ml-save').onclick = () => {
-      ls = ls.filter((l) => l.name.trim()); S.set('lists', ls);
+      ls = ls.filter((l) => l.id === 'inbox' || l.name.trim()); S.set('lists', ls);
       const ids = new Set(ls.map((l) => l.id));
       S.update('items', [], (arr) => arr.map((t) => ids.has(t.list) ? t : Object.assign({}, t, { list: 'inbox' })));
       m.close(); onDone && onDone();
@@ -279,7 +287,7 @@
       bindRows(el, () => App.route());
       el.querySelector('#w-tk').onkeydown = (e) => {
         if (e.key !== 'Enter' || !e.target.value.trim()) return;
-        const r = parseQuick(e.target.value);
+        const r = parseQuick(e.target.value); if (!r.title) return;
         save({ id: App.uid(), title: r.title, notes: '', prio: r.prio, list: r.list || 'inbox', due: r.due || td, time: r.time, done: false, created: Date.now(), sub: [], repeat: 'none' });
         App.route();
       };
@@ -299,5 +307,5 @@
       return items().filter((t) => t.due === k).sort(sortTasks).map((t) => ({ title: (t.time ? t.time + ' ' : '') + t.title, done: t.done, color: t.prio ? PRIO[t.prio].c : listOf(t.list).color, kind: 'tâche', onOpen: () => edit(items().find((x) => x.id === t.id), () => App.route()) }));
     },
   });
-  App.tasks = { items, open: () => items().filter((t) => !t.done).sort(sortTasks), toggleDone, edit, save };
+  App.tasks = { items, open: () => items().filter((t) => !t.done).sort(sortTasks), toggleDone, save };
 })();

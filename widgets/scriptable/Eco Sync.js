@@ -29,7 +29,7 @@ a.addAction("OK");
 if (!config.runsInWidget) await a.present();
 Script.complete();
 } catch (err) {
-  // En cas de problÃ¨me, le widget affiche l'erreur au lieu de rester vide
+  // En cas de problème, le widget affiche l'erreur au lieu de rester vide
   const ew = new ListWidget();
   const t1 = ew.addText("Erreur du widget"); t1.font = Font.boldSystemFont(13);
   const t2 = ew.addText(String(err)); t2.font = Font.systemFont(10); t2.minimumScaleFactor = 0.5;

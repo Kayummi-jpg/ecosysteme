@@ -18,7 +18,8 @@
     'Tables seulement': { duration: 60, add: { on: false, a1: 2, a2: 100, b1: 2, b2: 100 }, sub: { on: false }, mul: { on: true, a1: 2, a2: 12, b1: 2, b2: 12 }, div: { on: true } },
     'Difficile': { duration: 120, add: { on: true, a1: 10, a2: 999, b1: 10, b2: 999 }, sub: { on: true }, mul: { on: true, a1: 2, a2: 20, b1: 10, b2: 200 }, div: { on: true } },
   };
-  const cfg = () => { const c = S.get('config', null); return c ? JSON.parse(JSON.stringify(c)) : JSON.parse(JSON.stringify(ZETAMAC)); };
+  const cfg = () => { const c = S.get('config', {}); const out = JSON.parse(JSON.stringify(ZETAMAC));
+    Object.keys(c).forEach((k) => { out[k] = c[k] && typeof c[k] === 'object' ? Object.assign({}, out[k], c[k]) : c[k]; }); return out; };
   const SYM = { add: '+', sub: '−', mul: '×', div: '÷' };
   const NAME = { add: 'Addition', sub: 'Soustraction', mul: 'Multiplication', div: 'Division' };
   const R = App.rand;
@@ -32,7 +33,8 @@
         const a = R(c.add.a1, c.add.a2), b = R(c.add.b1, c.add.b2);
         return op === 'add' ? { op, q: a + ' + ' + b, a: a + b } : { op, q: (a + b) + ' − ' + a, a: b };
       }
-      const a = R(c.mul.a1, c.mul.a2), b = R(c.mul.b1, c.mul.b2);
+      const min = op === 'div' ? 1 : 0; // jamais « 0 ÷ 0 »
+      const a = R(Math.max(min, c.mul.a1), Math.max(min, c.mul.a2)), b = R(c.mul.b1, c.mul.b2);
       return op === 'mul' ? { op, q: a + ' × ' + b, a: a * b } : { op, q: (a * b) + ' ÷ ' + a, a: b };
     };
   }
@@ -46,7 +48,7 @@
       explain: 'Pour retirer un nombre proche d\'une dizaine ronde, retirez la dizaine ronde puis <b>rendez</b> la différence. Retirer 48, c\'est retirer 50 et rajouter 2.',
       steps: ['83 − 48', '83 − 50 = 33', '33 + 2 = <b>35</b>'], gen: () => { const b = R(2, 9) * 10 - R(1, 3), a = b + R(5, 60); return { q: a + ' − ' + b, a: a - b }; } },
     { id: 'c100', lvl: 1, title: 'Compléments à 100 et 1000', tip: 'Chaque chiffre fait 9, le dernier fait 10.',
-      explain: 'Pour 100 − x ou 1000 − x : chaque chiffre doit compléter à <b>9</b>, sauf le dernier qui complète à <b>10</b>. Indispensable pour rendre la monnaie et pour les soustractions.',
+      explain: 'Pour 100 − x ou 1000 − x : chaque chiffre doit compléter à <b>9</b>, sauf le dernier non nul, qui complète à <b>10</b> (les zéros finaux restent). Indispensable pour rendre la monnaie et pour les soustractions.',
       steps: ['1000 − 368', '3→6, 6→3, 8→2', '= <b>632</b>'], gen: () => { const big = Math.random() < .5 ? 100 : 1000; const x = R(11, big - 11); return x % 10 === 0 ? { q: big + ' − ' + (x + 1), a: big - x - 1 } : { q: big + ' − ' + x, a: big - x }; } },
     { id: 'x5', lvl: 1, title: 'Multiplier par 5', tip: '× 10 puis ÷ 2.',
       explain: '5 = 10 ÷ 2. Multipliez par 10 (ajoutez un zéro) puis prenez la moitié. Si le nombre est pair, divisez-le par deux d\'abord puis ajoutez un zéro.',
@@ -66,8 +68,8 @@
     { id: 'sq50', lvl: 3, title: 'Carrés autour de 50', tip: '25 + écart, puis écart².',
       explain: 'Pour (50 + k)² : les deux premiers chiffres valent <b>25 + k</b>, les deux derniers valent <b>k²</b> (sur deux chiffres). Marche aussi pour 50 − k avec 25 − k.',
       steps: ['53²', '25 + 3 = 28', '3² = 09', '→ <b>2809</b>', '47² → 25 − 3 = 22 | 09 → <b>2209</b>'], gen: () => { const n = R(41, 59); return { q: n + '²', a: n * n }; } },
-    { id: 'n100', lvl: 3, title: 'Multiplier deux nombres proches de 100', tip: 'Méthode védique « Nikhilam ».',
-      explain: 'Calculez l\'écart de chaque nombre à 100. Partie gauche : un nombre <b>moins l\'écart de l\'autre</b>. Partie droite : <b>produit des écarts</b> (sur deux chiffres).',
+    { id: 'n100', lvl: 3, title: 'Multiplier deux nombres proches de 100', tip: 'Méthode dite « védique » (« Nikhilam »).',
+      explain: 'Calculez l\'écart de chaque nombre à 100. Partie gauche : un nombre <b>moins l\'écart de l\'autre</b>. Partie droite : <b>produit des écarts</b> (sur deux chiffres ; au-delà de 99, reportez la retenue à gauche).',
       steps: ['97 × 94', 'écarts : 3 et 6', '97 − 6 = 91', '3 × 6 = 18', '→ <b>9118</b>'], gen: () => { const a = R(88, 99), b = R(88, 99); return { q: a + ' × ' + b, a: a * b }; } },
     { id: 'dsq', lvl: 3, title: 'Différence de deux carrés', tip: '(m − k)(m + k) = m² − k².',
       explain: 'Quand deux nombres sont symétriques autour d\'un nombre rond <i>m</i>, leur produit vaut <b>m² − k²</b>.',
@@ -184,7 +186,7 @@
     const best = games.filter((g) => g.duration === c.duration).reduce((m, g) => Math.max(m, g.score), 0);
     const rangeInputs = (op) => `<div class="ranges">(<input type="number" data-r="${op}.a1" value="${c[op].a1}"> à <input type="number" data-r="${op}.a2" value="${c[op].a2}">) ${SYM[op]} (<input type="number" data-r="${op}.b1" value="${c[op].b1}"> à <input type="number" data-r="${op}.b2" value="${c[op].b2}">)</div>`;
     body.innerHTML = `
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))">
         <section class="card">
           <h2 style="margin-bottom:6px">Opérations</h2>
           <div class="op-row"><input type="checkbox" data-on="add" ${c.add.on ? 'checked' : ''}><div><b>Addition</b>${rangeInputs('add')}</div></div>
@@ -233,7 +235,6 @@
           <div class="row" style="justify-content:center;margin-top:24px"><button class="btn primary" id="mm-again">Rejouer</button><button class="btn" id="mm-back">Réglages</button></div></div>`;
         body.querySelector('#mm-again').onclick = () => play(body, c);
         body.querySelector('#mm-back').onclick = () => renderSetup(body);
-        App.emit('math:game', { score });
       },
     });
   }
@@ -242,7 +243,7 @@
     const prog = S.get('tech', {});
     const lv = { 1: ['Essentiel', 'var(--ok)'], 2: ['Intermédiaire', 'var(--warn)'], 3: ['Avancé', 'var(--bad)'] };
     body.innerHTML = `<p class="muted" style="margin-top:0">Chaque technique : explication, exemple pas à pas, puis 15 calculs ciblés chronométrés. Votre meilleur temps est enregistré.</p>
-      <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${T.map((t) => `
+      <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))">${T.map((t) => `
       <div class="card tech-card" data-id="${t.id}">
         <div class="tech-lvl" style="color:${lv[t.lvl][1]}">${lv[t.lvl][0]}</div>
         <h3 style="margin:4px 0">${App.esc(t.title)}</h3><div class="small muted">${App.esc(t.tip)}</div>
@@ -261,7 +262,7 @@
         <div><b>Exemple</b><ol class="steps">${t.steps.map((s) => '<li class="mono-ex" style="background:none">' + s + '</li>').join('')}</ol></div>
         <div class="explain">Essayez : <b class="mono">${App.esc(sample.q)}</b> <button class="btn sm" id="t-reveal">Voir</button> <span id="t-ans" class="hidden mono">= ${sample.a}</span></div>
         <div class="row"><button class="btn primary" id="t-go">${App.icon('zap', 16)}S'entraîner (15 calculs)</button>
-        ${prog[t.id] ? `<span class="small muted">Record : ${prog[t.id].best.toFixed(1)} s au total · ${prog[t.id].runs} essai(s)</span>` : ''}</div>
+        ${prog[t.id] ? `<span class="small muted">Record : ${prog[t.id].best.toFixed(1).replace('.', ',')} s au total · ${prog[t.id].runs} essai(s)</span>` : ''}</div>
       </div>`;
     body.querySelector('#t-back').onclick = () => renderTechniques(body);
     body.querySelector('#t-reveal').onclick = () => body.querySelector('#t-ans').classList.remove('hidden');

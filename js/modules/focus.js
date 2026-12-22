@@ -15,6 +15,8 @@
   const getState = () => { try { return Object.assign({ phase: 'work', running: false, endAt: 0, remaining: null, count: 0, taskId: null, label: '' }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { phase: 'work', running: false, count: 0 }; } };
   const setState = (s) => localStorage.setItem(LS, JSON.stringify(s));
   const phaseMs = (ph) => prefs()[ph] * 60000;
+  // durée de la séance en cours, figée au démarrage (un réglage changé en route ne la modifie pas)
+  const totalMs = (st) => st.total || phaseMs(st.phase);
   const remainingMs = (st) => st.running ? Math.max(0, st.endAt - Date.now()) : (st.remaining != null ? st.remaining : phaseMs(st.phase));
   const fmt = (ms) => { const s = Math.ceil(ms / 1000); return App.pad(Math.floor(s / 60)) + ':' + App.pad(s % 60); };
   const td = () => App.dateKey();
@@ -23,24 +25,25 @@
     if (st.taskId && App.tasks) { const t = App.tasks.items().find((x) => x.id === st.taskId); if (t) return t.title; }
     return st.label || '';
   }
-  function start() { const st = getState(); if (st.running) return; const rem = remainingMs(st); st.running = true; st.endAt = Date.now() + rem; st.remaining = null; if (!st.startedAt) st.startedAt = Date.now(); setState(st); ensureAudio(); tick(); }
+  function start() { const st = getState(); if (st.running) return; const rem = remainingMs(st); st.running = true; st.total = totalMs(st); st.endAt = Date.now() + rem; st.remaining = null; setState(st); ensureAudio(); tick(); }
   function pause() { const st = getState(); if (!st.running) return; st.remaining = Math.max(0, st.endAt - Date.now()); st.running = false; setState(st); tick(); }
-  function reset() { const st = getState(); st.running = false; st.remaining = null; st.startedAt = null; setState(st); tick(); }
-  function setPhase(ph) { const st = getState(); st.phase = ph; st.running = false; st.remaining = null; st.startedAt = null; setState(st); tick(); }
+  function reset() { const st = getState(); st.running = false; st.remaining = null; st.total = null; setState(st); tick(); }
+  function setPhase(ph) { const st = getState(); st.phase = ph; st.running = false; st.remaining = null; st.total = null; setState(st); tick(); }
   /** Interrompre une séance de travail : on garde les minutes faites si ≥ 5 */
   function stopEarly() {
     const st = getState(); if (st.phase !== 'work') return reset();
-    const done = phaseMs('work') - remainingMs(st);
+    const done = totalMs(st) - remainingMs(st);
     if (done >= 5 * 60000) logSession(Math.round(done / 60000), st, true);
     reset();
   }
-  function logSession(min, st, partial) {
-    S.update('sessions', [], (l) => l.concat({ at: Date.now() - min * 60000, min, task: taskTitle(st) || null, taskId: st.taskId || null, partial: !!partial }).slice(-4000));
+  function logSession(min, st, partial, end) {
+    S.update('sessions', [], (l) => l.concat({ at: (end || Date.now()) - min * 60000, min, task: taskTitle(st) || null, taskId: st.taskId || null, partial: !!partial }).slice(-4000));
   }
   function complete() {
     const st = getState(); const p = prefs();
     if (st.phase === 'work') {
-      logSession(p.work, st, false);
+      // daté de la vraie fin, même si l'app n'est rouverte que plus tard
+      logSession(Math.round(totalMs(st) / 60000), st, false, st.endAt);
       st.count = (st.count || 0) + 1;
       st.phase = st.count % p.every === 0 ? 'long' : 'short';
       ring('Séance terminée', 'Place à une ' + PH[st.phase].n.toLowerCase() + ' de ' + p[st.phase] + ' min.');
@@ -48,8 +51,8 @@
       st.phase = 'work';
       ring('Pause terminée', 'On reprend ? ' + p.work + ' min de concentration.');
     }
-    st.remaining = null; st.startedAt = null;
-    st.running = !!p.autoNext; st.endAt = Date.now() + phaseMs(st.phase);
+    st.remaining = null;
+    st.running = !!p.autoNext; st.total = st.running ? phaseMs(st.phase) : null; st.endAt = Date.now() + phaseMs(st.phase);
     setState(st);
   }
 
@@ -74,19 +77,22 @@
   }
 
   /* ---------- Horloge globale ---------- */
-  let timer = null; let baseTitle = null;
+  let timer = null; let baseTitle = null, timerTitle = null;
   function tick() {
     const st = getState();
-    if (st.running && Date.now() >= st.endAt) complete();
-    const s2 = getState(); const rem = remainingMs(s2); const total = phaseMs(s2.phase);
+    if (st.running && Date.now() >= st.endAt) {
+      complete();
+      const page = document.querySelector('.view-focus'); if (page) return render(page); // cycle, stats et boutons à jour
+    }
+    const s2 = getState(); const rem = remainingMs(s2); const total = totalMs(s2);
     document.querySelectorAll('[data-fc-time]').forEach((x) => x.textContent = fmt(rem));
     document.querySelectorAll('[data-fc-phase]').forEach((x) => x.textContent = PH[s2.phase].n);
     document.querySelectorAll('[data-fc-ring]').forEach((x) => { const c = 2 * Math.PI * 120; x.style.strokeDasharray = c; x.style.strokeDashoffset = c * (1 - rem / total); x.style.stroke = PH[s2.phase].c; });
     document.querySelectorAll('[data-fc-toggle]').forEach((x) => { x.innerHTML = s2.running ? App.icon('pause', 18) + 'Pause' : App.icon('play', 18) + (s2.remaining != null ? 'Reprendre' : 'Démarrer'); });
     document.querySelectorAll('[data-fc-phasebtn]').forEach((x) => x.classList.toggle('on', x.dataset.fcPhasebtn === s2.phase));
     // titre de l'onglet : temps restant quand ça tourne
-    if (s2.running) { if (baseTitle == null) baseTitle = document.title; document.title = fmt(rem) + ' · ' + PH[s2.phase].n; }
-    else if (baseTitle != null) { document.title = baseTitle; baseTitle = null; }
+    if (s2.running) { if (document.title !== timerTitle) baseTitle = document.title; document.title = timerTitle = fmt(rem) + ' · ' + PH[s2.phase].n; }
+    else if (timerTitle != null) { if (document.title === timerTitle) document.title = baseTitle; timerTitle = null; }
   }
 
   /* ---------- Statistiques ---------- */
@@ -115,8 +121,10 @@
     m.el.querySelectorAll('[data-pre]').forEach((b) => b.onclick = () => { const [w, s, l] = b.dataset.pre.split(','); $('#f-w').value = w; $('#f-s').value = s; $('#f-l').value = l; });
     $('#f-save').onclick = () => {
       const c = (v, a, b) => Math.max(a, Math.min(b, +v || a));
+      const st = getState(); const before = phaseMs(st.phase);
       S.set('prefs', { work: c($('#f-w').value, 5, 120), short: c($('#f-s').value, 1, 30), long: c($('#f-l').value, 5, 60), every: c($('#f-e').value, 2, 8), autoNext: $('#f-a').checked, sound: $('#f-snd').checked });
-      const st = getState(); if (!st.running) { st.remaining = null; setState(st); }
+      // une séance en pause n'est remise à zéro que si sa durée a été changée
+      if (!st.running && phaseMs(st.phase) !== before) { st.remaining = null; st.total = null; setState(st); }
       m.close(); onDone && onDone();
     };
   }
@@ -125,7 +133,11 @@
     const st = getState();
     if (params && params[0] && App.tasks) { const t = App.tasks.items().find((x) => x.id === params[0]); if (t) { st.taskId = t.id; st.label = ''; setState(st); } }
     const p = prefs(); const sx = stats();
-    const open = App.tasks ? App.tasks.open().slice(0, 40) : [];
+    const all = App.tasks ? App.tasks.open() : [];
+    // tâche terminée ou supprimée entre-temps : on la détache en gardant son nom
+    if (st.taskId && App.tasks && !all.some((t) => t.id === st.taskId)) { st.label = taskTitle(st); st.taskId = null; setState(st); }
+    const open = all.slice(0, 40);
+    if (st.taskId && !open.some((t) => t.id === st.taskId)) open.push(all.find((t) => t.id === st.taskId));
     const cycle = Array.from({ length: p.every }, (_, i) => `<i class="${i < (st.count || 0) % p.every ? 'on' : ''}"></i>`).join('');
     el.innerHTML = `
       <div class="page-head"><div><h1>Focus</h1><div class="sub">${sx.todayMin} min aujourd'hui · ${sx.todayN} séance(s)${sx.streak > 1 ? ' · série de ' + sx.streak + ' jours' : ''}</div></div>
@@ -151,13 +163,13 @@
           <div class="card"><div class="card-title">${App.icon('chart', 15)}7 derniers jours</div><div id="fc-week"></div></div>
           <div class="card"><div class="card-title">${App.icon('target', 15)}Par sujet (7 j)</div><div id="fc-topics"></div></div>
           <div class="card flat"><div class="card-title">${App.icon('brain', 15)}Bien se concentrer</div>
-            <ul class="small muted fc-tips"><li>Une seule tâche, définie avant de lancer le minuteur.</li><li>Téléphone hors de vue : sa simple présence réduit la mémoire de travail disponible (Ward et al., 2017).</li><li>Pendant la pause, levez-vous et regardez au loin, sans écran.</li><li>Notez les distractions sur papier au lieu d'y céder ; traitez-les à la pause.</li><li>Après 3–4 cycles, une vraie pause longue évite la baisse de vigilance.</li></ul></div>
+            <ul class="small muted fc-tips"><li>Une seule tâche, définie avant de lancer le minuteur.</li><li>Téléphone hors de vue : sa simple présence peut réduire un peu la mémoire de travail disponible (Ward et al., 2017 ; effet faible et débattu).</li><li>Pendant la pause, levez-vous et regardez au loin, sans écran.</li><li>Notez les distractions sur papier au lieu d'y céder ; traitez-les à la pause.</li><li>Après 3–4 cycles, une vraie pause longue évite la baisse de vigilance.</li></ul></div>
         </div></div>`;
     const rerender = () => render(el);
     const $ = (s) => el.querySelector(s);
     $('#fc-toggle').onclick = () => { getState().running ? pause() : start(); rerender(); };
     $('#fc-reset').onclick = () => { reset(); rerender(); };
-    $('#fc-skip').onclick = () => { const s = getState(); s.running = false; setState(s); const ph = s.phase === 'work' ? ((s.count + 1) % p.every === 0 ? 'long' : 'short') : 'work'; setPhase(ph); rerender(); };
+    $('#fc-skip').onclick = () => { const s = getState(); const ph = s.phase === 'work' ? ((s.count + 1) % p.every === 0 ? 'long' : 'short') : 'work'; setPhase(ph); rerender(); };
     el.querySelectorAll('[data-fc-phasebtn]').forEach((b) => b.onclick = () => { setPhase(b.dataset.fcPhasebtn); rerender(); });
     const stop = $('#fc-stop'); if (stop) stop.onclick = () => { stopEarly(); rerender(); };
     $('#fc-set').onclick = () => settings(rerender);
@@ -200,5 +212,5 @@
     },
     widgetData() { const st = getState(); const sx = stats(); return { running: st.running, endAt: st.running ? st.endAt : null, phase: PH[st.phase].n, todayMin: sx.todayMin, streak: sx.streak }; },
   });
-  App.focus = { start, pause, stats };
+  App.focus = { stats };
 })();

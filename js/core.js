@@ -16,18 +16,34 @@
   const listeners = {};
 
   /* ---------- Stockage local (par module, JSON) ---------- */
+  const cache = new Map();
+  const kind = (v) => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v === 'object' ? 'object' : 'simple';
   function store(ns) {
     const k = (key) => PREFIX + ns + ':' + key;
     return {
       get(key, fallback) {
         try {
           const raw = localStorage.getItem(k(key));
-          return raw === null ? fallback : JSON.parse(raw);
+          if (raw === null) return fallback;
+          const v = JSON.parse(raw);
+          // Donnée abîmée (mauvais type) : on repart de la valeur par défaut au lieu de planter
+          return fallback == null || kind(v) === kind(fallback) ? v : fallback;
         } catch (e) { return fallback; }
       },
+      /** Lecture rapide (sans re-décoder si rien n'a changé) : ne modifiez PAS l'objet renvoyé. */
+      peek(key, fallback) {
+        const id = k(key), raw = localStorage.getItem(id), hit = cache.get(id);
+        if (hit && hit.raw === raw) return raw === null ? fallback : hit.v;
+        const v = this.get(key, fallback); cache.set(id, { raw, v }); return v;
+      },
       set(key, value) {
-        localStorage.setItem(k(key), JSON.stringify(value));
-        if (window.EcoSync) EcoSync.touch(k(key)); // note la modification pour la synchro
+        try {
+          localStorage.setItem(k(key), JSON.stringify(value));
+          if (window.EcoSync) EcoSync.touch(k(key)); // note la modification pour la synchro
+        } catch (e) {
+          console.warn('Stockage', e);
+          toast('Mémoire de l\'app pleine : la dernière modification n\'est pas enregistrée. Faites une sauvegarde dans Réglages.', 7000);
+        }
         emit('store:' + ns, { key, value });
         return value;
       },
@@ -54,7 +70,7 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-  const normalize = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+  const normalize = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
 
   /* ---------- Icônes (SVG en ligne, style trait) ---------- */
   const P = {
@@ -129,8 +145,10 @@
     wrap.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
       '<div class="modal-head"><h3>' + esc(title) + '</h3><button class="icon-btn" data-close aria-label="Fermer">' + icon('x') + '</button></div>' +
       '<div class="modal-body">' + bodyHtml + '</div></div>';
-    const close = () => { wrap.classList.remove('show'); setTimeout(() => wrap.remove(), 200); document.removeEventListener('keydown', onKey); if (opts.onClose) opts.onClose(); };
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    let open = true;
+    const close = () => { if (!open) return; open = false; wrap.style.pointerEvents = 'none'; wrap.classList.remove('show'); setTimeout(() => wrap.remove(), 200); document.removeEventListener('keydown', onKey); if (opts.onClose) opts.onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape' && wrap === root.lastElementChild) close(); }; // seulement la fenêtre du dessus
+    wrap.closeModal = close;
     wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
     document.addEventListener('keydown', onKey);
     root.appendChild(wrap);
@@ -162,31 +180,64 @@
     modules.sort((a, b) => a.order - b.order);
   }
   const getModule = (id) => modules.find((m) => m.id === id);
-  let current = null;
+  let current = null, shownDay = '';
 
   function parseRoute() {
-    const parts = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/').map(decodeURIComponent);
+    const parts = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/').map((p) => { try { return decodeURIComponent(p); } catch (e) { return p; } });
     return { id: parts[0], params: parts.slice(1) };
   }
   function go(path) { location.hash = '#/' + path; }
 
+  /* Téléphone : quatre raccourcis au choix dans la barre du bas, et « Plus » pour tous les modules */
+  const shortcuts = (links) => {
+    const ids = links.map((m) => m.id);
+    const fav = settings.get('shortcuts', ['dashboard', 'calendar', 'tasks', 'lang']).filter((id) => ids.includes(id));
+    return fav.concat(ids.filter((id) => !fav.includes(id))).slice(0, 4);
+  };
+  function markNav() {
+    const id = current ? current.id : ''; let seen = false;
+    document.querySelectorAll('#nav-links a').forEach((a) => { const on = a.dataset.id === id; a.classList.toggle('active', on); if (on && a.classList.contains('fav')) seen = true; });
+    const b = document.getElementById('nav-more'); if (b) b.classList.toggle('active', !!id && !seen);
+  }
+  function navSheet(links) {
+    let edit = false, fav = shortcuts(links);
+    const m = modal('Tous les modules', '<div class="nav-grid"></div><div class="row" style="margin-top:14px"><span class="small muted" id="ns-t"></span><span class="spacer"></span><button class="btn sm" id="ns-e">Choisir les raccourcis</button></div>');
+    const draw = () => {
+      m.el.querySelector('.nav-grid').innerHTML = links.map((x) => '<button type="button" data-id="' + x.id + '" class="' + (edit && fav.includes(x.id) ? 'on' : '') + '" style="--mc:' + (x.color || 'var(--accent)') + '">' + icon(x.icon, 24) + '<span>' + esc(x.short || x.title) + '</span></button>').join('');
+      m.el.querySelector('#ns-t').textContent = edit ? fav.length + ' sur 4 choisis' : '';
+      m.el.querySelector('#ns-e').textContent = edit ? 'Terminé' : 'Choisir les raccourcis';
+    };
+    m.el.querySelector('.nav-grid').onclick = (e) => {
+      const b = e.target.closest('[data-id]'); if (!b) return; const id = b.dataset.id;
+      if (!edit) { m.close(); go(id); return; }
+      if (fav.includes(id)) fav = fav.filter((x) => x !== id); else if (fav.length < 4) fav = fav.concat(id); else return toast('Quatre raccourcis au maximum : retirez-en un d\'abord');
+      draw();
+    };
+    m.el.querySelector('#ns-e').onclick = () => { if (edit) { settings.set('shortcuts', links.map((x) => x.id).filter((id) => fav.includes(id))); renderNav(); } edit = !edit; draw(); };
+    draw();
+  }
+
   function renderNav() {
     const hidden = settings.get('hiddenModules', []);
     const links = modules.filter((m) => m.nav && !hidden.includes(m.id));
+    const fav = shortcuts(links);
     document.getElementById('nav-links').innerHTML = links.map((m) =>
-      '<a href="#/' + m.id + '" data-id="' + m.id + '" style="--mc:' + (m.color || 'var(--accent)') + '">' + icon(m.icon) + '<span>' + esc(m.short || m.title) + '</span></a>'
-    ).join('');
+      '<a href="#/' + m.id + '" data-id="' + m.id + '" class="' + (fav.includes(m.id) ? 'fav' : '') + '" style="--mc:' + (m.color || 'var(--accent)') + '">' + icon(m.icon) + '<span>' + esc(m.short || m.title) + '</span></a>'
+    ).join('') + '<button type="button" id="nav-more" aria-haspopup="dialog">' + icon('list') + '<span>Plus</span></button>';
+    document.getElementById('nav-more').onclick = () => navSheet(links);
+    markNav();
   }
 
   function route() {
     const { id, params } = parseRoute();
     const mod = getModule(id) || getModule('dashboard');
     if (current && current.destroy) { try { current.destroy(); } catch (e) { console.error(e); } }
-    current = mod;
+    current = mod; shownDay = dateKey();
+    document.querySelectorAll('.modal-wrap').forEach((w) => { if (w.closeModal) w.closeModal(); }); // retour arrière : la fenêtre ouverte se ferme avec sa page
     const view = document.getElementById('view');
     view.innerHTML = '';
     view.className = 'view-' + mod.id;
-    document.querySelectorAll('#nav-links a').forEach((a) => a.classList.toggle('active', a.dataset.id === mod.id));
+    markNav();
     document.title = (mod.id === 'dashboard' ? '' : mod.title + ' · ') + 'Écosystème';
     try { mod.render(view, params); } catch (e) { console.error(e); view.innerHTML = '<div class="card">Erreur dans le module « ' + esc(mod.title) + ' » : ' + esc(e.message) + '</div>'; }
     view.scrollTop = 0; window.scrollTo(0, 0);
@@ -203,6 +254,8 @@
   }
   function importAll(obj) {
     if (!obj || obj.app !== 'ecosysteme' || !obj.data) throw new Error('Fichier de sauvegarde non reconnu');
+    // « Restaurer » remplace : ce qui n'est pas dans la sauvegarde est retiré
+    Object.keys(localStorage).forEach((k) => { if (k.startsWith(PREFIX) && !(k in obj.data)) { localStorage.removeItem(k); if (window.EcoSync) EcoSync.touch(k); } });
     Object.keys(obj.data).forEach((k) => { if (k.startsWith(PREFIX)) { localStorage.setItem(k, obj.data[k]); if (window.EcoSync) EcoSync.touch(k); } });
   }
 
@@ -282,16 +335,54 @@
   }
 
   /* ---------- Données volumineuses ----------
-     Les scripts data/ marqués `defer` dans index.html arrivent après le premier affichage.
-     App.onData(fn) : exécute fn quand ils sont tous là (tout de suite s'ils le sont déjà). */
-  let dataOk = false, touched = false; const waiting = [];
-  const onData = (fn) => { if (dataOk) fn(); else waiting.push(fn); };
-  document.addEventListener('DOMContentLoaded', () => {
-    dataOk = true;
-    waiting.splice(0).forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
-    if (current && !touched) route(); // on redessine, sauf si l'utilisateur a déjà commencé quelque chose
-  });
+     App.bigData({ module: [fichiers] }) dans index.html : les fichiers sont chargés un par un après
+     le premier affichage, ceux du module ouvert d'abord, sans bloquer l'écran.
+     App.onData(fn, module) : exécute fn quand les fichiers de ce module sont là (sans module : tous). */
+  const groups = {}, waiting = [], loaded = new Set(); let touched = false, dataOk = false;
+  const isReady = (g) => g ? !groups[g] || loaded.has(g) : dataOk;
+  const run = (fn) => { try { fn(); } catch (e) { console.error(e); } };
+  const onData = (fn, g) => { if (isReady(g)) fn(); else waiting.push({ fn, g }); };
+  const flush = () => { waiting.splice(0).forEach((w) => { if (isReady(w.g)) run(w.fn); else waiting.push(w); }); };
+  const idle = () => new Promise((ok) => document.hidden ? ok() : window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 300 }) : setTimeout(ok, 16));
+  const script = (src) => new Promise((ok) => { const el = document.createElement('script'); el.src = src; el.onload = () => ok(true); el.onerror = () => { console.warn('Données absentes : ' + src); ok(false); }; document.head.appendChild(el); });
+  async function bigData(list) {
+    Object.assign(groups, list);
+    const todo = Object.keys(list);
+    while (todo.length) {
+      const i = Math.max(0, todo.indexOf(current ? current.id : ''));
+      const g = todo.splice(i, 1)[0];
+      for (const src of list[g]) { await idle(); await script(src); }
+      loaded.add(g); flush();
+      // On redessine la page concernée, sauf si l'utilisateur a déjà commencé quelque chose
+      if (current && current.id === g && !touched) route();
+    }
+    dataOk = true; flush();
+    if (current && current.id === 'dashboard' && !touched) route();
+  }
   ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, () => { touched = true; }, { once: true, capture: true }));
+
+  /* ---------- Retour dans l'app ----------
+     Laissée ouverte, l'app garderait la page d'hier : au changement de jour, on redessine
+     (sauf exercice, saisie ou fenêtre en cours). */
+  const busy = () => document.querySelector('.modal-wrap, #view .lesson-box, #view .quiz-opt') || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '');
+  function checkDay() {
+    if (!shownDay || shownDay === dateKey() || busy()) return;
+    emit('newday'); route();
+  }
+
+  /* ---------- Mode hors-ligne et mises à jour (voir sw.js) ---------- */
+  function serviceWorker() {
+    if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
+    const sw = navigator.serviceWorker; const had = !!sw.controller; let last = Date.now();
+    sw.register('sw.js').then((reg) => {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 3600000) { last = Date.now(); reg.update().catch(() => {}); } });
+    }).catch((e) => console.warn('SW', e));
+    sw.addEventListener('controllerchange', () => {
+      if (!had) return;
+      if (!touched || (document.hidden && !busy())) location.reload();
+      else toast('Nouvelle version prête : elle s\'affichera au prochain lancement', 4000);
+    });
+  }
 
   function start() {
     applyTheme();
@@ -300,9 +391,9 @@
     renderNav();
     window.addEventListener('hashchange', route);
     route();
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
-    }
+    serviceWorker();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
+    setInterval(checkDay, 60000);
     if (window.speechSynthesis) speechSynthesis.getVoices();
     persist();
     if (window.EcoSync) EcoSync.startAuto();
@@ -311,7 +402,7 @@
 
   window.App = {
     registerModule, getModule, get modules() { return modules.slice(); },
-    store, on, off, emit, go, route, renderNav, applyTheme, start, onData, get dataReady() { return dataOk; },
+    store, on, off, emit, go, route, renderNav, applyTheme, start, bigData, onData, busy, get dataReady() { return dataOk; },
     esc, pad, dateKey, parseKey, dayNumber, uid, shuffle, rand, normalize,
     icon, speak, toast, modal, exportAll, importAll, backup, restore, saveBackupFile, persist, storageInfo, ACCENTS, settings,
     data: {},

@@ -12,7 +12,7 @@ window.ECO_LANGS.ru = {
         { title: "Lettres familières", items: [["А а", "son « a »", "a"], ["К к", "son « k »", "k"], ["М м", "son « m »", "m"], ["О о", "son « o »", "o"], ["Т т", "son « t »", "t"], ["Е е", "son « ié »", "ye"]] },
         { title: "Faux amis", items: [["В в", "son « v »", "v"], ["Н н", "son « n »", "n"], ["Р р", "son « r » roulé", "r"], ["С с", "son « s »", "s"], ["У у", "son « ou »", "u"], ["Х х", "son « kh » (jota)", "kh"]] },
         { title: "Nouvelles lettres", items: [["Б б", "son « b »", "b"], ["Г г", "son « g » dur", "g"], ["Д д", "son « d »", "d"], ["Ж ж", "son « j » (jour)", "zh"], ["З з", "son « z »", "z"], ["И и", "son « i »", "i"], ["Л л", "son « l »", "l"], ["П п", "son « p »", "p"]] },
-        { title: "Lettres spéciales", items: [["Ч ч", "son « tch »", "ch"], ["Ш ш", "son « ch »", "sh"], ["Щ щ", "son « chtch » doux", "shch"], ["Ц ц", "son « ts »", "ts"], ["Ы ы", "« i » dur", "y"], ["Э э", "son « è »", "e"], ["Ю ю", "son « iou »", "yu"], ["Я я", "son « ia »", "ya"]] },
+        { title: "Lettres spéciales", items: [["Ч ч", "son « tch »", "ch"], ["Ш ш", "son « ch »", "sh"], ["Щ щ", "son « ch » long et doux", "shch"], ["Ц ц", "son « ts »", "ts"], ["Ы ы", "« i » dur", "y"], ["Э э", "son « è »", "e"], ["Ю ю", "son « iou »", "yu"], ["Я я", "son « ia »", "ya"]] },
       ] },
 
     /* ---------------- A1 (révision) ---------------- */

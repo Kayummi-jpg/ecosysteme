@@ -18,6 +18,8 @@
   const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
 
   const wikiUrl = (t) => 'https://fr.wikipedia.org/wiki/' + encodeURIComponent(t.charAt(0).toUpperCase() + t.trim().slice(1).replace(/ /g, '_'));
+  const NK = new WeakMap(); // texte normalisé, calculé une seule fois par fait (recherche sur ~8 000 faits)
+  const searchKey = (f) => { let k = NK.get(f); if (k == null) NK.set(f, (k = App.normalize(f[1] + ' ' + (f[3] || '')))); return k; };
   function factHtml(i, big) {
     const f = F()[i]; if (!f) return '';
     const [name, color] = cat(f[0]);
@@ -73,7 +75,7 @@
       const mix = (i) => (Math.imul(i + exSeed, 2654435761) >>> 0);
       const draw = () => {
         const q = App.normalize(exq); const hits = [];
-        F().forEach((f, i) => { if ((!catFilter || f[0] === catFilter) && (!q || App.normalize(f[1] + ' ' + (f[3] || '')).includes(q))) hits.push(i); });
+        F().forEach((f, i) => { if ((!catFilter || f[0] === catFilter) && (!q || searchKey(f).includes(q))) hits.push(i); });
         hits.sort((a, b) => mix(a) - mix(b));
         const box = main.querySelector('#fx-list');
         box.innerHTML = hits.slice(0, exn).map((i) => `<div class="card fact-row">${factHtml(i)}</div>`).join('') + (hits.length > exn ? `<div style="text-align:center"><button class="btn" id="fx-more">Voir plus (${hits.length - exn})</button></div>` : hits.length ? '' : '<div class="card empty">Aucun fait trouvé.</div>');
@@ -108,5 +110,4 @@
     },
     widgetData() { const f = F()[idxFor(new Date())] || []; return { cat: cat(f[0])[0], text: f[1], more: f[2] || '', src: f[3] || '' }; },
   });
-  App.facts = { today: () => F()[idxFor(new Date())] };
 })();

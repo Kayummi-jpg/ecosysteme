@@ -53,12 +53,12 @@ assert (df["high"] &gt;= df["low"]).all()</code></pre>
     ] },
   { id: 'montecarlo', part: 'Approfondir', title: 'Tester la solidité d\'un résultat', min: 10,
     body: `<p>Un backtest montre <b>un seul</b> chemin : l'histoire telle qu'elle s'est produite. Pour juger de la solidité, on l'agite.</p>
-      <p><b>1. Mélanger les trades (Monte-Carlo).</b> On tire au hasard l'ordre des trades un millier de fois. Le gain total change peu, mais le <b>drawdown</b> varie beaucoup. Si 5 % des tirages dépassent −45 % alors que le backtest affichait −20 %, préparez-vous à −45 %.</p>
+      <p><b>1. Mélanger les trades (Monte-Carlo).</b> On tire au hasard l'ordre des trades un millier de fois. Le gain total final ne change pas, mais le <b>drawdown</b> varie beaucoup. Si 5 % des tirages dépassent −45 % alors que le backtest affichait −20 %, préparez-vous à −45 %.</p>
       <pre><code>import numpy as np
 rng = np.random.default_rng(0)
 pires = []
 for _ in range(1000):
-    t = rng.choice(rendements, size=len(rendements), replace=True)
+    t = rng.permutation(rendements)
     capital = np.cumprod(1 + t)
     pires.append((capital / np.maximum.accumulate(capital) - 1).min())
 print("Drawdown dépassé dans 5 % des cas :", np.quantile(pires, 0.05))</code></pre>

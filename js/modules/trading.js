@@ -69,7 +69,7 @@
   }
   function optimize(px, p) {
     let best = null;
-    if (p.strat === 'sma') { for (let f = 5; f <= 50; f += 5) for (let s = 20; s <= 200; s += 10) { if (f >= s) continue; const r = backtest(px, Object.assign({}, p, { fast: f, slow: s })); if (!best || r.s.sharpe > best.v) best = { v: r.s.sharpe, fast: f, slow: s, n: 0 }; } }
+    if (p.strat === 'sma') { for (let f = 5; f <= 50; f += 5) for (let s = 20; s <= 200; s += 10) { if (f >= s) continue; const r = backtest(px, Object.assign({}, p, { fast: f, slow: s })); if (!best || r.s.sharpe > best.v) best = { v: r.s.sharpe, fast: f, slow: s }; } }
     else { for (let lo = 15; lo <= 45; lo += 5) for (let hi = 50; hi <= 85; hi += 5) { const r = backtest(px, Object.assign({}, p, { lo, hi })); if (!best || r.s.sharpe > best.v) best = { v: r.s.sharpe, lo, hi }; } }
     return best;
   }
@@ -95,7 +95,7 @@
   const DEF = { strat: 'sma', fast: 20, slow: 50, lo: 30, hi: 70, fee: 0.1, slip: 0.05, drift: 0.2, vol: 0.6, days: 1095, seed: 7, regime: 'gbm' };
   let sim = null, optLog = null;
   function simulator(main) {
-    if (!sim) sim = Object.assign({}, DEF, S.get('sim', {}));
+    sim = Object.assign({}, DEF, S.get('sim', {})); // relu à chaque dessin : les réglages de l'autre appareil ne sont pas écrasés
     const p = sim; const px = prices(p); const res = backtest(px, p);
     const row = (l, a, b, good) => `<tr><th>${l}</th><td class="${good == null ? '' : good ? 'pos' : 'neg'}">${a}</td><td>${b}</td></tr>`;
     main.innerHTML = `<div class="tr-sim">
@@ -156,7 +156,7 @@
   /* ================= Outils ================= */
   function tools(main) {
     const t = Object.assign({ cap: 1000, risk: 1, entry: 50, stop: 47.5, target: 57.5, p: 40, g: 3, l: 1, c: 0.3 }, S.get('tools', {}));
-    main.innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">
+    main.innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px">
       <div class="card"><div class="card-title">${App.icon('target', 14)}Taille de position</div>
         <div class="fields">
           <label class="field">Capital (€)<input type="number" data-k="cap" value="${t.cap}" step="any"></label>
@@ -176,7 +176,7 @@
         <label class="tr-sl">Perte <b id="tt-lv">30 %</b><input type="range" id="tt-loss" min="5" max="95" step="5" value="30"></label><div id="tt-rec" class="tr-calc"></div></div>
     </div>`;
     const calc = () => {
-      main.querySelectorAll('input[data-k]').forEach((i) => t[i.dataset.k] = parseFloat(i.value) || 0); S.set('tools', t);
+      main.querySelectorAll('input[data-k]').forEach((i) => t[i.dataset.k] = parseFloat(i.value) || 0);
       const per = t.entry - t.stop; const riskE = t.cap * t.risk / 100;
       if (per <= 0) main.querySelector('#tt-pos').innerHTML = '<span class="neg">Le stop doit être sous le prix d\'entrée (position acheteuse).</span>';
       else {
@@ -184,9 +184,9 @@
         main.querySelector('#tt-pos').innerHTML = `Quantité : <b>${fmtN(q, 4)}</b> · position : <b>${fmtN(val)} €</b> (${fmtN(val / t.cap * 100, 1)} % du capital)<br>Perte si stop touché : <b class="neg">−${fmtN(riskE)} €</b> · gain à l'objectif : <b class="pos">+${fmtN(q * (t.target - t.entry))} €</b><br>Ratio gain/risque : <b>${fmtN(rr, 2)} R</b> — il faut gagner plus de <b>${Math.round(100 / (1 + Math.max(rr, 0.0001)))} %</b> des trades pour être rentable (hors frais).${val > t.cap ? '<br><span class="neg">La position dépasse le capital : il faudrait du levier. Éloignez l\'entrée du stop ou réduisez le risque.</span>' : ''}`;
       }
       const p = t.p / 100; const e = p * t.g - (1 - p) * t.l - t.c;
-      main.querySelector('#tt-exp').innerHTML = `Espérance par trade : <b class="${e > 0 ? 'pos' : 'neg'}">${e >= 0 ? '+' : ''}${fmtN(e, 3)} %</b><br><span class="small muted">= ${t.p} % × ${t.g} − ${100 - t.p} % × ${t.l} − ${t.c}</span><br>Sur 100 trades : environ <b>${fmtP(Math.pow(1 + e / 100, 100) - 1)}</b> du capital engagé.`;
+      main.querySelector('#tt-exp').innerHTML = `Espérance par trade : <b class="${e > 0 ? 'pos' : 'neg'}">${e >= 0 ? '+' : ''}${fmtN(e, 3)} %</b><br><span class="small muted">= ${t.p} % × ${t.g} − ${+(100 - t.p).toFixed(2)} % × ${t.l} − ${t.c}</span><br>Sur 100 trades : environ <b>${fmtP(Math.pow(1 + e / 100, 100) - 1)}</b> du capital engagé.`;
     };
-    main.querySelectorAll('input[data-k]').forEach((i) => i.oninput = calc);
+    main.querySelectorAll('input[data-k]').forEach((i) => i.oninput = () => { calc(); S.set('tools', t); }); // ouvrir l'onglet n'enregistre rien
     const rec = () => { const l = +main.querySelector('#tt-loss').value / 100; main.querySelector('#tt-lv').textContent = Math.round(l * 100) + ' %'; main.querySelector('#tt-rec').innerHTML = `Après −${Math.round(l * 100)} %, il faut <b class="neg">+${fmtN((1 / (1 - l) - 1) * 100, 0)} %</b> pour revenir au capital de départ.`; };
     main.querySelector('#tt-loss').oninput = rec;
     calc(); rec();
@@ -280,6 +280,7 @@
       <article class="card h19-read tr-read" style="--rc:#1f6f78"><div class="small faint">${App.esc(c.part)} · ${c.min} min</div><h2>${App.esc(c.title)}</h2>${c.body}
         <div class="h19-keys"><div class="card-title">${App.icon('target', 14)}À retenir</div><ul>${c.keys.map((k) => `<li>${App.esc(k)}</li>`).join('')}</ul></div>
         <div class="row wrap" style="gap:8px;margin-top:20px"><button class="btn ${isRead ? '' : 'primary'}" id="t-read">${App.icon('check', 16)}${isRead ? 'Lu — dans vos révisions' : 'J\'ai lu ce chapitre'}</button><button class="btn" id="t-quiz">${App.icon('target', 16)}Quiz</button><span class="spacer"></span>${idx < T().chapters.length - 1 ? `<button class="btn ghost" id="t-next">Suivant ${App.icon('right', 14)}</button>` : ''}</div>
+        ${App.sourcesHtml('trading:' + c.id)}
         <div style="margin-top:10px">${App.reportBtn('Cours trading', 'trading:' + c.id, c.title)}</div>
       </article>`;
     main.querySelector('#t-back').onclick = () => { openChap = null; rerender(); };

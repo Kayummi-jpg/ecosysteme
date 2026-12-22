@@ -58,8 +58,10 @@
     saveDecks(decks().concat(d));
     return d;
   }
+  let lastCreated = 0; // strictement croissant : les nouvelles cartes gardent l'ordre de la liste saisie
   function makeCard(fields) {
-    return Object.assign(FSRS.newCard(App.uid()), { kind: 'basic', front: '', back: '', tags: '', created: Date.now() + Math.random() }, fields);
+    lastCreated = Math.max(Date.now(), lastCreated + 0.001);
+    return Object.assign(FSRS.newCard(App.uid()), { kind: 'basic', front: '', back: '', tags: '', created: lastCreated }, fields);
   }
 
   /* ---------------- Journée Anki (bascule à 4 h) ---------------- */
@@ -79,12 +81,11 @@
     const neu = mine.filter((c) => c.state === 'new').sort((a, b) => a.created - b.created).slice(0, lim);
     return { learn, rev, neu };
   }
-  function countsFor(deckId) {
+  const poolSize = (p) => p.neu.length + p.learn.length + p.rev.length;
+  function dueTotal() {
     const all = Object.values(cards()), lg = log();
-    const ds = deckId && deckId !== 'all' ? decks().filter((d) => d.id === deckId) : decks();
-    return ds.reduce((o, d) => { const p = pools(d, all, lg); o.neu += p.neu.length; o.learn += p.learn.length; o.rev += p.rev.length; return o; }, { neu: 0, learn: 0, rev: 0 });
+    return decks().reduce((n, d) => n + poolSize(pools(d, all, lg)), 0);
   }
-  const dueTotal = (deckId) => { const c = countsFor(deckId); return c.neu + c.learn + c.rev; };
   function buildQueue(deckId) {
     const all = Object.values(cards()), lg = log(), now = Date.now();
     const ds = deckId === 'all' ? decks() : decks().filter((d) => d.id === deckId);
@@ -206,7 +207,7 @@
     unifyDecks(); if (!decks().length) newDeck('Général', DEFAULT_DECK);
     const tab = params[0] || 'decks';
     if (tab === 'review') return reviewView(el, params[1] || 'all');
-    const due = dueTotal('all');
+    const due = dueTotal();
     el.innerHTML = `<div class="page-head"><div><h1>Flashcards</h1><div class="sub">Vos cartes, répétition espacée façon Anki (FSRS)</div></div><span class="spacer"></span>
       ${due ? `<a class="btn primary" href="#/flash/review/all">${App.icon('cards', 16)}Réviser tout (${due})</a>` : ''}</div>
       <div class="tabs">${TABS.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="fl-body"></div>`;
@@ -222,7 +223,7 @@
     const ds = decks();
     body.innerHTML = `<div class="card flat" style="padding:6px 18px">
       ${ds.map((d) => {
-        const p = pools(d, all, lg); const n = all.filter((c) => c.deck === d.id).length; const tot = p.neu.length + p.learn.length + p.rev.length;
+        const p = pools(d, all, lg); const n = all.filter((c) => c.deck === d.id).length; const tot = poolSize(p);
         return `<div class="deck-row" style="--c:${d.color}"><span class="deck-dot"></span>
           <div style="flex:1;min-width:0"><b class="deck-name">${esc(d.name)}</b><div class="small muted">${n} carte${n > 1 ? 's' : ''}</div></div>
           <span class="deck-counts" title="nouvelles · en cours · à revoir"><span class="cn-new">${p.neu.length}</span><span class="cn-learn">${p.learn.length}</span><span class="cn-rev">${p.rev.length}</span></span>
@@ -241,7 +242,7 @@
     body.querySelectorAll('[data-opt]').forEach((b) => b.onclick = () => deckModal(b.dataset.opt, () => App.route()));
     body.querySelectorAll('[aria-disabled]').forEach((a) => a.onclick = (e) => { e.preventDefault(); App.toast('Rien à réviser dans ce paquet pour le moment ✓'); });
     body.querySelector('#fd-exp').onclick = exportAllFlash;
-    body.querySelector('#fd-imp').onchange = (e) => importFile(e.target.files[0], () => App.route());
+    body.querySelector('#fd-imp').onchange = (e) => { importFile(e.target.files[0], () => App.route()); e.target.value = ''; };
   }
 
   function deckModal(id, done) {
@@ -257,6 +258,7 @@
       <div class="row wrap" style="margin-top:18px">${id ? `<button class="btn sm danger" id="dm-del">${App.icon('trash', 14)}Supprimer</button><button class="btn sm" id="dm-csv">${App.icon('download', 14)}Exporter en texte</button>` : ''}<span class="spacer"></span><button class="btn primary" id="dm-ok">${id ? 'Enregistrer' : 'Créer'}</button></div>`);
     m.el.querySelectorAll('[data-c]').forEach((s) => s.onclick = () => { color = s.dataset.c; m.el.querySelectorAll('[data-c]').forEach((x) => x.classList.toggle('on', x === s)); });
     m.el.querySelector('#dm-ok').onclick = () => {
+      if (!m.el.closest('.show')) return; // 2e clic pendant la fermeture : ne pas créer deux paquets
       const vals = { name: m.el.querySelector('#dm-name').value.trim() || 'Sans nom', color, newPerDay: Math.max(0, +m.el.querySelector('#dm-new').value || 0), maxReviews: Math.max(0, +m.el.querySelector('#dm-max').value || 0), tts: m.el.querySelector('#dm-tts').value };
       if (id) saveDecks(decks().map((x) => x.id === id ? Object.assign({}, x, vals) : x)); else newDeck(vals.name, vals);
       m.close(); done && done();
@@ -269,7 +271,7 @@
       };
       m.el.querySelector('#dm-csv').onclick = () => {
         const rows = Object.values(cards()).filter((c) => c.deck === id && c.kind === 'basic' && !c.reverseOf).map((c) => plain(c.front).replace(/[\t\n]/g, ' ') + '\t' + plain(c.back).replace(/[\t\n]/g, ' '));
-        download(d.name.replace(/[^\w\- ]+/g, '') + '.txt', rows.join('\n'));
+        download((d.name.replace(/[\\/:*?"<>|]+/g, '').trim() || 'paquet') + '.txt', rows.join('\n'));
       };
     }
     setTimeout(() => m.el.querySelector('#dm-name').focus(), 50);
@@ -319,12 +321,17 @@
       reset() { st.frontImg = st.backImg = null; root.querySelector('#ed-front').value = ''; root.querySelector('#ed-back').value = ''; drawSlots(); root.querySelector('#ed-front').focus(); },
     };
   }
-  function createBasic(deck, v) {
-    const base = { deck, front: v.front, back: v.back, frontImg: v.frontImg, backImg: v.backImg, tags: v.tags, typing: v.typing };
-    const c = makeCard(base); const list = [c];
-    if (v.reverse) list.push(makeCard({ deck, front: v.back, back: v.front, frontImg: v.backImg, backImg: v.frontImg, tags: v.tags, typing: v.typing, reverseOf: c.id }));
+  /** Crée les cartes d'une liste de saisies avec une seule écriture (ajout en masse). */
+  function createMany(deck, values) {
+    const list = [];
+    values.forEach((v) => {
+      const c = makeCard({ deck, front: v.front, back: v.back, frontImg: v.frontImg, backImg: v.backImg, tags: v.tags, typing: v.typing });
+      list.push(c);
+      if (v.reverse) list.push(makeCard({ deck, front: v.back, back: v.front, frontImg: v.backImg, backImg: v.frontImg, tags: v.tags, typing: v.typing, reverseOf: c.id }));
+    });
     putCards(list); return list.length;
   }
+  const createBasic = (deck, v) => createMany(deck, [v]);
 
   /* ---------------- Ajouter ---------------- */
   function addView(body, deckParam) {
@@ -356,8 +363,8 @@
     body.querySelector('#ad-bsave').onclick = () => {
       const pairs = parseLines(bulk.value); if (!pairs.length) return App.toast('Aucune ligne « recto ; verso » détectée');
       deck = body.querySelector('#ad-deck').value; S.set('lastDeck', deck);
-      const rev = body.querySelector('#ad-brev').checked; let n = 0;
-      pairs.forEach(([f, b]) => { n += createBasic(deck, { front: f, back: b, reverse: rev }); });
+      const rev = body.querySelector('#ad-brev').checked;
+      const n = createMany(deck, pairs.map(([front, back]) => ({ front, back, reverse: rev })));
       bulk.value = ''; bulk.oninput(); App.toast(n + ' cartes ajoutées à « ' + deckById(deck).name + ' »');
     };
     setTimeout(() => body.querySelector('#ed-front').focus(), 50);
@@ -380,10 +387,8 @@
     };
     const pasteHandler = (e) => { if (!document.body.contains(body)) return document.removeEventListener('paste', pasteHandler); const it = [...(e.clipboardData || {}).items || []].find((i) => i.type.startsWith('image/')); if (it && body.querySelector('.photo-start')) { queue = [it.getAsFile()]; next(); } };
     document.addEventListener('paste', pasteHandler);
-    let total = 0;
     const next = async () => {
       if (!queue.length) { App.toast('Toutes les photos sont traitées ✓'); return start(); }
-      total = Math.max(total, queue.length);
       const file = queue.shift();
       body.innerHTML = '<div class="card empty">Préparation de la photo…</div>';
       let dataUrl; try { dataUrl = await compress(file, 1600); } catch (e) { App.toast(e.message); return next(); }
@@ -411,9 +416,10 @@
             <label class="row small" style="gap:6px"><input type="checkbox" id="ph-rev"> Créer aussi la carte inverse</label>
             <button class="btn primary" id="ph-ok">Créer la carte</button></div></div>`;
           setTimeout(() => w.querySelector('#ph-txt').focus(), 50);
-          w.querySelector('#ph-ok').onclick = async () => {
+          w.querySelector('#ph-ok').onclick = async (ev) => {
             const txt = w.querySelector('#ph-txt').value.trim(); const cap = w.querySelector('#ph-cap').value.trim();
             if (!txt) return App.toast(q ? 'Écrivez la réponse' : 'Écrivez la question');
+            ev.currentTarget.disabled = true;
             const id = await saveImg(dataUrl);
             const v = q ? { front: cap, frontImg: id, back: txt } : { front: txt, back: cap, backImg: id };
             v.reverse = w.querySelector('#ph-rev').checked;
@@ -424,7 +430,7 @@
           putCards(rects.map((r, i) => makeCard({ deck, kind: 'occ', img: id, rects, idx: i, mode: occMode, group, front: header, back: notes })));
           done(rects.length);
         });
-        else ocrPanel(w, dataUrl, (pairs, rev) => { let n = 0; pairs.forEach(([f, b]) => { n += createBasic(deck, { front: f, back: b, reverse: rev }); }); done(n); });
+        else ocrPanel(w, dataUrl, (pairs, rev) => done(createMany(deck, pairs.map(([front, back]) => ({ front, back, reverse: rev })))));
       };
       drawMode();
     };
@@ -453,7 +459,7 @@
     wrap.onpointermove = (e) => { if (st) draw(box(st, pos(e))); };
     wrap.onpointerup = (e) => { if (!st) return; const r = box(st, pos(e)); st = null; if (r.w > 0.015 && r.h > 0.01) rects.push(r); draw(); };
     w.querySelector('#oc-undo').onclick = () => { rects.pop(); draw(); };
-    ok.onclick = () => onCreate(rects.slice(), w.querySelector('#oc-mode').value, w.querySelector('#oc-head').value.trim(), w.querySelector('#oc-notes').value.trim());
+    ok.onclick = () => { ok.disabled = true; onCreate(rects.slice(), w.querySelector('#oc-mode').value, w.querySelector('#oc-head').value.trim(), w.querySelector('#oc-notes').value.trim()); };
     draw();
   }
 
@@ -496,13 +502,13 @@
     const undo = []; let doneN = 0; const res = { 1: 0, 2: 0, 3: 0, 4: 0 }; const t0 = Date.now();
     el.innerHTML = `<div class="page-head"><a class="icon-btn" href="#/flash" aria-label="Retour">${App.icon('left')}</a><div><h1>${esc(deck ? deck.name : 'Tous les paquets')}</h1><div class="sub" id="rv-counts"></div></div></div><div id="rv"></div>`;
     const body = el.querySelector('#rv');
-    const counts = () => {
-      const all = cards(); let n = 0, l = 0, r = 0;
+    const counts = (all) => {
+      let n = 0, l = 0, r = 0;
       queue.forEach((id) => { const c = all[id]; if (!c) return; if (c.state === 'new') n++; else if (c.state === 'learning') l++; else r++; });
       el.querySelector('#rv-counts').innerHTML = `<span class="cn-new">${n} nouvelle${n > 1 ? 's' : ''}</span> · <span class="cn-learn">${l} en cours</span> · <span class="cn-rev">${r} à revoir</span>`;
     };
     const finish = () => {
-      keyHandler = null; counts();
+      keyHandler = null; counts(cards());
       const mins = Math.max(1, Math.round((Date.now() - t0) / 60000));
       const nextC = Object.values(cards()).filter((c) => !c.suspended && c.state !== 'new' && (!deck || c.deck === deck.id)).sort((a, b) => a.due - b.due)[0];
       body.innerHTML = `<div class="card" style="text-align:center;padding:34px;max-width:620px;margin:0 auto"><div class="big-mark">${App.icon(doneN ? 'check' : 'cards', 24)}</div>
@@ -512,10 +518,11 @@
         <div class="row" style="justify-content:center;margin-top:10px"><a class="btn" href="#/flash">Retour aux paquets</a><a class="btn primary" href="#/flash/add${deck ? '/' + deck.id : ''}">Ajouter des cartes</a></div></div>`;
     };
     const show = () => {
-      while (queue.length && !cards()[queue[0]]) queue.shift();
+      const all = cards();
+      while (queue.length && (!all[queue[0]] || all[queue[0]].suspended)) queue.shift();
       if (!queue.length) return finish();
-      counts();
-      const c = cards()[queue[0]]; const d = deckById(c.deck) || {};
+      counts(all);
+      const c = all[queue[0]]; const d = deckById(c.deck) || {};
       const pv = FSRS.preview(c, Date.now(), prefs().retention);
       let revealed = false; let typed = null;
       const frontHtml = c.kind === 'occ' ? (c.front ? `<div class="fc-text small muted">${fmt(c.front)}</div>` : '') + occHtml(c, false) : sideHtml(c.front, c.frontImg);
@@ -539,7 +546,8 @@
         if (c.kind === 'occ') { body.querySelector('#fc-q').innerHTML = (c.front ? `<div class="fc-text small muted">${fmt(c.front)}</div>` : '') + occHtml(c, true); ans = c.back ? `<hr class="fc-sep"><div class="fc-text">${fmt(c.back)}</div>` : ''; }
         else {
           if (typed != null) {
-            const okT = App.normalize(typed) === App.normalize(plain(c.back));
+            const want = plain(c.back).trim(), nw = App.normalize(want);
+            const okT = !!typed.trim() && (nw ? App.normalize(typed) === nw : typed.trim() === want); // réponse faite de symboles : comparaison exacte
             ans += `<div class="fc-typed ${okT ? 'ok' : 'ko'}">${okT ? '✓ ' : '✗ '}${esc(typed || '(vide)')}</div>`;
           }
           ans = `<hr class="fc-sep">` + ans + sideHtml(c.back, c.backImg);
@@ -559,7 +567,10 @@
       };
       const doUndo = () => {
         const u = undo.pop(); if (!u) return;
-        putCards([u.prev]); S.update('log', [], (l) => { const i = l.map((e) => e[1]).lastIndexOf(u.prev.id); if (i >= 0) l.splice(i, 1); return l; });
+        // On ne rétablit que la planification : une modification faite entre-temps est conservée
+        const cur = cards()[u.prev.id];
+        if (cur) { const { state, D, S: stab, reps, lapses, last, due } = u.prev; putCards([Object.assign({}, cur, { state, D, S: stab, reps, lapses, last, due })]); }
+        S.update('log', [], (l) => { const i = l.map((e) => e[1]).lastIndexOf(u.prev.id); if (i >= 0) l.splice(i, 1); return l; });
         queue.length = 0; u.queue.forEach((x) => queue.push(x)); doneN = u.doneN; res[u.g]--; show(); App.toast('Dernière réponse annulée');
       };
       const say = () => d.tts && App.speak(plain(c.front || c.back), d.tts);
@@ -572,7 +583,7 @@
       const sb = body.querySelector('#fc-say'); if (sb) sb.onclick = say;
       if (typeIn) typeIn.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); reveal(); } };
       keyHandler = (e) => {
-        if (document.querySelector('.modal-wrap')) return;
+        if (document.querySelector('.modal-wrap') || e.repeat || e.altKey || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() !== 'z')) return;
         if (e.target.tagName === 'INPUT' && !e.target.disabled) return;
         if (e.target.tagName === 'TEXTAREA') return;
         if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); revealed ? grade(3) : reveal(); }
@@ -580,6 +591,7 @@
         else if (e.key === 'z' || e.key === 'Z') doUndo();
         else if (e.key === 'e' || e.key === 'E') editModal(c.id, show);
         else if (e.key === 'r' || e.key === 'R') say();
+        else if (e.key === 's' || e.key === 'S') body.querySelector('#fc-susp').click();
       };
     };
     show();
@@ -621,27 +633,31 @@
         <select id="br-state" style="flex:1;min-width:140px"><option value="">Tous les états</option><option value="new">Nouvelles</option><option value="learning">En cours</option><option value="review">À revoir</option><option value="due">Dues aujourd'hui</option><option value="weak">Fragiles (&lt; 80 %)</option><option value="susp">Suspendues</option></select></div>
       <div class="small muted" id="br-n"></div>
       <div style="overflow-x:auto"><table class="list" id="br-t"></table></div></div>`;
+    const PAGE = 300; let shown = PAGE;
+    const hay = new Map(); // texte → texte de recherche, pour ne pas tout recalculer à chaque frappe
+    const norm = (t) => { let h = hay.get(t); if (h === undefined) hay.set(t, h = App.normalize(t)); return h; };
     const draw = () => {
       const q = App.normalize(body.querySelector('#br-q').value), dk = body.querySelector('#br-deck').value, stF = body.querySelector('#br-state').value;
       const cut = dayCutoff(), dmap = Object.fromEntries(decks().map((d) => [d.id, d]));
-      let list = Object.values(cards()).filter((c) => (!dk || c.deck === dk) && (!q || App.normalize(c.front + ' ' + c.back + ' ' + (c.tags || '')).includes(q)));
+      let list = Object.values(cards()).filter((c) => (!dk || c.deck === dk) && (!q || norm(c.front + ' ' + c.back + ' ' + (c.tags || '')).includes(q)));
       list = list.filter((c) => {
         if (stF === 'susp') return c.suspended; if (!stF) return true; if (c.suspended) return false;
         if (stF === 'due') return c.state !== 'new' && c.due < cut;
         if (stF === 'weak') { const r = FSRS.currentR(c); return r != null && r < 0.8; }
         return c.state === stF;
       }).sort((a, b) => b.created - a.created);
-      body.querySelector('#br-n').textContent = list.length + ' carte(s)' + (list.length > 300 ? ' — 300 premières affichées' : '');
-      body.querySelector('#br-t').innerHTML = list.length ? `<tr><th>Recto</th><th>Verso</th><th>Paquet</th><th>Échéance</th><th>Mémoire</th></tr>` + list.slice(0, 300).map((c) => {
+      body.querySelector('#br-n').textContent = list.length + ' carte(s)';
+      body.querySelector('#br-t').innerHTML = list.length ? `<tr><th>Recto</th><th>Verso</th><th>Paquet</th><th>Échéance</th><th>Mémoire</th></tr>` + list.slice(0, shown).map((c) => {
         const r = FSRS.currentR(c); const d = dmap[c.deck] || {};
         return `<tr data-id="${c.id}" class="br-row${c.suspended ? ' susp' : ''}"><td>${(c.frontImg || c.img) ? '📷 ' : ''}${esc(summary(c).slice(0, 80))}</td><td class="muted">${c.backImg ? '📷 ' : ''}${esc(summaryBack(c).slice(0, 80))}</td>
           <td><span class="chip"><span class="dot" style="background:${d.color}"></span>${esc(d.name || '?')}</span></td>
           <td class="small muted">${c.suspended ? 'suspendue' : c.state === 'new' ? 'nouvelle' : c.due <= Date.now() ? '<b style="color:var(--accent)">maintenant</b>' : FSRS.humanInterval(c.due - Date.now())}</td>
           <td>${r == null ? '<span class="faint small">—</span>' : `<div class="progress" style="width:70px" title="${Math.round(r * 100)} %"><i style="width:${Math.round(r * 100)}%;background:${r > .85 ? 'var(--ok)' : r > .6 ? 'var(--warn)' : 'var(--bad)'}"></i></div>`}</td></tr>`;
-      }).join('') : '<tr><td class="empty">Aucune carte</td></tr>';
+      }).join('') + (list.length > shown ? `<tr><td colspan="5"><button class="btn sm" id="br-more">Afficher plus (${list.length - shown} autres)</button></td></tr>` : '') : '<tr><td class="empty">Aucune carte</td></tr>';
       body.querySelectorAll('[data-id]').forEach((tr) => tr.onclick = () => editModal(tr.dataset.id, draw));
+      const more = body.querySelector('#br-more'); if (more) more.onclick = () => { shown += PAGE; draw(); };
     };
-    ['#br-q', '#br-deck', '#br-state'].forEach((s) => body.querySelector(s).oninput = draw);
+    ['#br-q', '#br-deck', '#br-state'].forEach((s) => body.querySelector(s).oninput = () => { shown = PAGE; draw(); });
     draw();
   }
 
@@ -675,7 +691,7 @@
           <div class="stat"><b>${avgR == null ? '—' : avgR + ' %'}</b><span>mémoire moyenne actuelle</span></div>
           <div class="stat"><b>${streak} j</b><span>série</span></div>
           <div class="stat"><b>${all.length}</b><span>cartes</span></div></div></div>
-        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:16px">
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));margin-top:16px">
           <div class="card"><div class="card-title">${App.icon('chart', 14)}Prévision (14 jours)</div>
             <div class="fc-bars">${fc.map((n, i) => `<div title="${n} carte(s)"><span style="height:${n / fmax * 100}%"></span><small>${i === 0 ? 'auj.' : '+' + i}</small></div>`).join('')}</div></div>
           <div class="card"><div class="card-title">${App.icon('layers', 14)}Répartition</div>
@@ -691,29 +707,34 @@
     const all = cards(); const images = {};
     const ids = new Set(); Object.values(all).forEach((c) => ['frontImg', 'backImg', 'img'].forEach((k) => c[k] && ids.add(c[k])));
     for (const id of ids) { const v = await getImg(id).catch(() => null); if (v) images[id] = v; }
-    download('flashcards-' + App.dateKey() + '.json', JSON.stringify({ app: 'ecosysteme-flash', version: 1, exportedAt: new Date().toISOString(), decks: decks(), cards: all, images, log: log() }), 'application/json');    App.toast('Export prêt (' + Object.keys(all).length + ' cartes, ' + Object.keys(images).length + ' photos)');
+    download('flashcards-' + App.dateKey() + '.json', JSON.stringify({ app: 'ecosysteme-flash', version: 1, exportedAt: new Date().toISOString(), decks: decks(), cards: all, images, log: log() }), 'application/json');
+    App.toast('Export prêt (' + Object.keys(all).length + ' cartes, ' + Object.keys(images).length + ' photos)');
   }
   function importFile(file, done) {
     if (!file) return;
     const r = new FileReader();
     r.onload = async () => {
       const text = String(r.result);
-      try {
-        const obj = JSON.parse(text);
-        if (obj.app !== 'ecosysteme-flash') throw new Error('Fichier non reconnu');
-        if (!confirm('Importer ' + Object.keys(obj.cards || {}).length + ' carte(s) et ' + (obj.decks || []).length + ' paquet(s) ? Les cartes déjà présentes avec le même identifiant seront remplacées.')) return;
-        for (const [id, v] of Object.entries(obj.images || {})) { await IDB.put(id, v); imgCache.set(id, v); }
-        const ds = decks(); (obj.decks || []).forEach((d) => { const i = ds.findIndex((x) => x.id === d.id); if (i >= 0) ds[i] = d; else ds.push(d); }); saveDecks(ds);
-        putCards(Object.values(obj.cards || {}));
-        if (obj.log && !log().length) S.set('log', obj.log);
-        App.toast('Import terminé ✓'); done && done();
-      } catch (e) {
-        const pairs = parseLines(text.split(/\r?\n/).filter((l) => !l.startsWith('#')).join('\n'));
-        if (!pairs.length) return App.toast('Fichier non reconnu');
-        const d = newDeck(file.name.replace(/\.[^.]+$/, ''));
-        pairs.forEach(([f, b]) => createBasic(d.id, { front: f, back: b }));
-        App.toast(pairs.length + ' cartes importées dans « ' + d.name + ' »'); done && done();
+      let obj = null;
+      try { obj = JSON.parse(text); } catch (e) { /* fichier texte */ }
+      if (obj && typeof obj === 'object') {
+        if (obj.app !== 'ecosysteme-flash') return App.toast('Fichier non reconnu');
+        try {
+          if (!confirm('Importer ' + Object.keys(obj.cards || {}).length + ' carte(s) et ' + (obj.decks || []).length + ' paquet(s) ? Les cartes déjà présentes avec le même identifiant seront remplacées.')) return;
+          for (const [id, v] of Object.entries(obj.images || {})) { await IDB.put(id, v); imgCache.set(id, v); }
+          const ds = decks(); (obj.decks || []).forEach((d) => { const i = ds.findIndex((x) => x.id === d.id); if (i >= 0) ds[i] = d; else ds.push(d); }); saveDecks(ds);
+          putCards(Object.values(obj.cards || {}));
+          if (obj.log && !log().length) S.set('log', obj.log.slice(-10000));
+          App.toast('Import terminé ✓'); done && done();
+        } catch (e) { App.toast('Import impossible : ' + e.message); }
+        return;
       }
+      // Un .json abîmé ne doit pas devenir un paquet de cartes illisibles
+      const pairs = /\.json$/i.test(file.name) ? [] : parseLines(text.split(/\r?\n/).filter((l) => !l.startsWith('#')).join('\n'));
+      if (!pairs.length) return App.toast('Fichier non reconnu');
+      const d = newDeck(file.name.replace(/\.[^.]+$/, ''));
+      createMany(d.id, pairs.map(([front, back]) => ({ front, back })));
+      App.toast(pairs.length + ' cartes importées dans « ' + d.name + ' »'); done && done();
     };
     r.readAsText(file);
   }
@@ -753,16 +774,16 @@
     widget(el) {
       unifyDecks(); if (!decks().length) newDeck('Général', DEFAULT_DECK);
       const all = Object.values(cards()), lg = log(); let tot = 0;
-      const rows = decks().map((d) => { const p = pools(d, all, lg); const n = p.neu.length + p.learn.length + p.rev.length; tot += n; return { d, p, n }; });
+      const rows = decks().map((d) => { const p = pools(d, all, lg); tot += poolSize(p); return { d, p }; });
       el.innerHTML = `<div class="row" style="margin-bottom:10px"><span class="stat"><b>${tot}</b><span>carte(s) à voir aujourd'hui</span></span><span class="spacer"></span>${tot ? '<a class="btn primary sm" href="#/flash/review/all">Réviser</a>' : '<a class="btn sm" href="#/flash/add">Ajouter</a>'}</div>
         ${rows.slice(0, 5).map(({ d, p }) => `<a class="row deck-mini" href="#/flash/review/${d.id}" style="--c:${d.color}"><span class="deck-dot"></span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.name)}</span><span class="deck-counts"><span class="cn-new">${p.neu.length}</span><span class="cn-learn">${p.learn.length}</span><span class="cn-rev">${p.rev.length}</span></span></a>`).join('')}`;
     },
     widgetData() {
       const all = Object.values(cards()), lg = log();
-      const per = decks().map((d) => { const p = pools(d, all, lg); return { name: d.name, color: d.color, due: p.neu.length + p.learn.length + p.rev.length }; });
+      const per = decks().map((d) => { const p = pools(d, all, lg); return { name: d.name, color: d.color, due: poolSize(p) }; });
       return { dues: all.filter((c) => c.state === 'review' && !c.suspended && c.due >= dayCutoff(Date.now())).map((c) => c.due), due: per.reduce((s, x) => s + x.due, 0), decks: per };
     },
   });
 
-  App.flash = { decks, cards, newDeck, createBasic, buildQueue, countsFor, parseLines };
+  App.flash = { decks, cards, newDeck, createBasic };
 })();

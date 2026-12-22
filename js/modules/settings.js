@@ -22,7 +22,7 @@ App.registerModule({
 
     el.innerHTML = `
       <div class="page-head"><div><h1>Réglages</h1><div class="sub">Personnalisez votre écosystème</div></div></div>
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))">
         <section class="card stack" id="s-syncbox" style="grid-column:1/-1"></section>
         <section class="card stack">
           <h2>Apparence</h2>
@@ -210,6 +210,7 @@ App.registerModule({
     el.querySelector('#s-import').addEventListener('change', (e) => {
       const f = e.target.files[0]; if (!f) return;
       f.text().then(doImport);
+      e.target.value = ''; // pour pouvoir rechoisir le même fichier
     });
     el.querySelector('#s-copy').addEventListener('click', async () => { await copyText(JSON.stringify(App.exportAll())); App.toast('Sauvegarde copiée'); });
     el.querySelector('#s-paste').addEventListener('click', async () => {

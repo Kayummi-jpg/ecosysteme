@@ -25,10 +25,17 @@
     });
   }
 
+  /** Premier jour suivi : la création, ou avant si des jours antérieurs ont été cochés */
+  function firstDay(h, m) {
+    const made = h.created ? App.dateKey(new Date(h.created)) : td();
+    const first = Object.keys(m).sort()[0];
+    return first && first < made ? first : made;
+  }
+
   /** Série actuelle et meilleure série. Quotidienne → jours ; hebdomadaire → semaines où l'objectif est atteint. */
   function streaks(h) {
     const m = log()[h.id] || {};
-    const created = h.created ? App.dateKey(new Date(h.created)) : Object.keys(m).sort()[0] || td();
+    const created = firstDay(h, m);
     let cur = 0, best = 0, run = 0;
     if ((h.target || 7) >= 7) {
       // aujourd'hui pas encore fait ne casse pas la série
@@ -50,23 +57,25 @@
       Un oubli fait baisser un peu, une longue régularité fait monter : plus fidèle à l'automatisation qu'une série. */
   function strength(h) {
     const m = log()[h.id] || {};
-    const created = h.created ? App.dateKey(new Date(h.created)) : td();
     const rate = (h.target || 7) / 7; // fréquence attendue
     const alpha = 1 - Math.pow(0.5, 1 / 14);
-    let s = 0, k = created; let n = 0;
+    // au-delà de 800 jours, le passé ne pèse plus rien : on part des 800 derniers
+    const first = firstDay(h, m), oldest = addDays(td(), -800);
+    let s = 0, k = first > oldest ? first : oldest;
     // le jour en cours ne compte que s'il est déjà fait
-    while ((k < td() || (k === td() && m[k])) && n < 800) {
+    while (k < td() || (k === td() && m[k])) {
       s = s + alpha * ((m[k] ? 1 : 0) - s);
-      k = addDays(k, 1); n++;
+      k = addDays(k, 1);
     }
     // la moyenne tend vers la fréquence réelle : on la rapporte à l'objectif (3×/sem. tenu = 100 %)
     return Math.min(100, Math.round(s / rate * 100));
   }
-  const weekCount = (h) => { const mon = mondayOf(td()); let c = 0; for (let i = 0; i < 7; i++) if (isDone(h, addDays(mon, i))) c++; return c; };
+  const weekCount = (h) => { const m = log()[h.id] || {}; const mon = mondayOf(td()); let c = 0; for (let i = 0; i < 7; i++) if (m[addDays(mon, i)]) c++; return c; };
   const rate30 = (h) => {
-    const created = h.created ? App.dateKey(new Date(h.created)) : td();
+    const m = log()[h.id] || {};
+    const created = firstDay(h, m);
     let done = 0, days = 0;
-    for (let i = 0; i < 30; i++) { const k = addDays(td(), -i); if (k < created) break; days++; if (isDone(h, k)) done++; }
+    for (let i = 0; i < 30; i++) { const k = addDays(td(), -i); if (k < created) break; days++; if (m[k]) done++; }
     return days ? Math.min(100, Math.round(done / (days * (h.target || 7) / 7) * 100)) : 0;
   };
 
@@ -132,7 +141,7 @@
     if (tab === 'method') { main.innerHTML = methodHtml(); return; }
     if (!hs.length) { main.innerHTML = `<div class="card empty"><div class="big-mark">${App.icon('repeat', 26)}</div>Aucune habitude pour l'instant.<div class="small" style="margin-top:6px">Commencez petit : une seule habitude, facile, accrochée à une routine existante.</div><button class="btn primary" id="hb-first" style="margin-top:14px">Créer ma première habitude</button></div>`; main.querySelector('#hb-first').onclick = () => edit(null, rerender); return; }
     if (tab === 'today') {
-      const nd = window.innerWidth < 480 ? 5 : 7; const days = Array.from({ length: nd }, (_, i) => addDays(k, i - nd + 1)); const gcols = window.innerWidth < 640 ? `minmax(80px,1fr) repeat(${nd},32px) 44px` : `minmax(130px,1fr) repeat(${nd},40px) 62px`;
+      const nd = window.innerWidth < 480 ? 5 : 7; const days = Array.from({ length: nd }, (_, i) => addDays(k, i - nd + 1)); const gcols = window.innerWidth < 640 ? `minmax(min(80px,100%),1fr) repeat(${nd},32px) 44px` : `minmax(min(130px,100%),1fr) repeat(${nd},40px) 62px`;
       main.innerHTML = `<div class="card hb-table"><div class="hb-row hb-head" style="grid-template-columns:${gcols}"><div></div>${days.map((d) => `<div class="${d === k ? 'today' : ''}">${App.parseKey(d).toLocaleDateString('fr-FR', { weekday: 'narrow' })}<b>${App.parseKey(d).getDate()}</b></div>`).join('')}<div>Série</div></div>
         ${hs.map((h) => { const st = streaks(h); const wc = weekCount(h); return `<div class="hb-row" style="--hc:${h.color};grid-template-columns:${gcols}"><div class="hb-name" data-edit="${h.id}"><b>${App.esc(h.name)}</b><span class="small muted">${h.cue ? App.esc(h.cue) : (h.target || 7) < 7 ? wc + ' / ' + h.target + ' cette semaine' : ''}</span></div>
           ${days.map((d) => `<button class="hb-cell ${isDone(h, d) ? 'on' : ''} ${d === k ? 'today' : ''}" data-h="${h.id}" data-d="${d}" aria-label="${App.esc(h.name)} ${d}">${isDone(h, d) ? App.icon('check', 15) : ''}</button>`).join('')}
@@ -165,7 +174,7 @@
       ['Un oubli ne casse rien', 'Manquer une fois n\'a pas d\'effet mesurable sur l\'automatisation. La règle utile : ne jamais manquer deux fois de suite.'],
       ['Environnement', 'Réduisez la friction des bonnes habitudes (livre posé sur l\'oreiller), augmentez celle des mauvaises (téléphone dans une autre pièce).'],
     ];
-    return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">${cards.map(([a, b]) => `<div class="card"><h3 style="font-size:18px;margin-bottom:8px">${a}</h3><p class="muted" style="margin:0;line-height:1.55">${b}</p></div>`).join('')}</div>`;
+    return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))">${cards.map(([a, b]) => `<div class="card"><h3 style="font-size:18px;margin-bottom:8px">${a}</h3><p class="muted" style="margin:0;line-height:1.55">${b}</p></div>`).join('')}</div>`;
   }
 
   App.registerModule({
@@ -188,5 +197,4 @@
       return habits().map((h) => ({ name: h.name, done: isDone(h, k), streak: streaks(h).cur, color: h.color }));
     },
   });
-  App.habits = { habits, isDone, toggle, streaks };
 })();

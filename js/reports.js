@@ -8,6 +8,13 @@
   const items = () => S.get('items', {});
   App.reportBtn = (kind, ref, text) =>
     `<button type="button" class="rep-btn" data-report="${App.esc(ref)}" data-kind="${App.esc(kind)}" data-text="${App.esc(String(text || '').slice(0, 400))}" title="Signaler une erreur" aria-label="Signaler une erreur">${App.icon('flag', 13)}<span>Signaler</span></button>`;
+  /** Sources d'un contenu (data/sources.js) : titres d'articles de Wikipédia ou adresses complètes. */
+  App.sourcesHtml = (key) => {
+    const l = (window.ECO_SOURCES || {})[key] || []; if (!l.length) return '';
+    const url = (s) => /^https?:/.test(s) ? s : 'https://fr.wikipedia.org/wiki/' + encodeURIComponent(s.replace(/ /g, '_'));
+    const name = (s) => /^https?:/.test(s) ? s.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') : 'Wikipédia : ' + s;
+    return `<div class="src">Vérifié avec : ${l.map((s) => `<a href="${App.esc(url(s))}" target="_blank" rel="noopener">${App.esc(name(s))}</a>`).join(' · ')}</div>`;
+  };
   App.reports = {
     all: () => Object.values(items()).sort((a, b) => b.at - a.at),
     remove: (id) => S.update('items', {}, (o) => { delete o[id]; return o; }),
@@ -21,7 +28,8 @@
       <div class="rep-reasons">${REASONS.map((r, i) => `<label><input type="radio" name="rep-r" value="${i}" ${i ? '' : 'checked'}> ${r}</label>`).join('')}</div>
       <label class="field"><span>Précision (facultatif)</span><textarea id="rep-note" rows="2" placeholder="Ce qui devrait être écrit, une source…"></textarea></label>
       <div class="row" style="margin-top:12px"><span class="small muted">Retrouvez vos signalements dans Réglages.</span><span class="spacer"></span><button class="btn primary" id="rep-ok">Enregistrer</button></div>`);
-    m.el.querySelector('#rep-ok').onclick = () => {
+    m.el.querySelector('#rep-ok').onclick = (e) => {
+      e.currentTarget.disabled = true; // double clic pendant la fermeture : un seul signalement
       const id = App.uid(); const reason = REASONS[+m.el.querySelector('[name=rep-r]:checked').value]; const note = m.el.querySelector('#rep-note').value.trim();
       S.update('items', {}, (o) => { o[id] = { id, kind, ref, text, reason, note, at: Date.now() }; return o; });
       m.close(); App.toast('Erreur signalée, merci');

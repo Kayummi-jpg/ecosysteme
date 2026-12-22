@@ -175,7 +175,8 @@
   function runSession(el, opts, onEnd) {
     if (!atlas && opts.modes.some((m) => m === 'shape' || m === 'map')) {
       el.innerHTML = '<div class="card empty">Chargement de la carte du monde…</div>';
-      loadAtlas().then(() => runSession(el, opts, onEnd)).catch(() => {
+      loadAtlas().then(() => { if (el.isConnected) runSession(el, opts, onEnd); }).catch(() => {
+        if (!el.isConnected) return;
         const rest = opts.modes.filter((m) => m !== 'shape' && m !== 'map');
         el.innerHTML = `<div class="card empty">Impossible de charger la carte (hors-ligne ?). Elle sera gardée après une première connexion.<div class="row" style="justify-content:center;gap:8px;margin-top:12px"><button class="btn" id="gq-back">Retour</button>${rest.length ? '<button class="btn primary" id="gq-nomap">Continuer sans formes ni cartes</button>' : ''}</div></div>`;
         el.querySelector('#gq-back').onclick = onEnd;
@@ -186,10 +187,10 @@
     let queue = buildQueue(opts);
     if (!queue.length) { el.innerHTML = `<div class="card empty"><div class="big-mark">${App.icon('check', 24)}</div>Rien à réviser pour ces réglages. Revenez plus tard, ou lancez une partie libre.<div style="margin-top:14px"><button class="btn" id="gq-back">Retour</button></div></div>`; el.querySelector('#gq-back').onclick = onEnd; return; }
     const timed = opts.kind === 'timed'; const endAt = timed ? Date.now() + 60000 : 0;
-    let i = 0, ok = 0, done = 0, t0 = Date.now(), streak = 0, best = 0, timer = null, answered = false;
+    let i = 0, ok = 0, done = 0, t0 = Date.now(), streak = 0, best = 0, timer = null, next = null, answered = false;
     const total = queue.length;
     const finish = () => {
-      clearInterval(timer); keyOff();
+      clearInterval(timer); clearTimeout(next); keyOff();
       if (timed) { const rec = S.get('best', 0); if (ok > rec) S.set('best', ok); }
       S.update('stats', {}, (s) => { const k = App.dateKey(); const d = s[k] || [0, 0]; return Object.assign({}, s, { [k]: [d[0] + done, d[1] + ok] }); });
       el.innerHTML = `<div class="card" style="text-align:center;padding:30px 20px"><div class="big-mark">${App.icon(timed ? 'timer' : 'check', 24)}</div>
@@ -231,7 +232,7 @@
         ${typed ? `<div class="geo-type"><input type="text" id="gq-in" placeholder="Tapez la capitale…" autocomplete="off" autocapitalize="off"><button class="btn primary" id="gq-ok">Valider</button></div><button class="btn sm ghost" id="gq-idk" style="margin-top:8px">Je ne sais pas</button>`
           : `<div class="geo-opts ${q.m === 'flagpick' ? 'flags' : ''}">${answers.map((a, k) => `<button class="quiz-opt" data-k="${k}"><span class="kbd">${k + 1}</span>${a}</button>`).join('')}</div>`}
         <div id="gq-fb"></div></div>`;
-      el.querySelector('#gq-x').onclick = () => { clearInterval(timer); keyOff(); done ? finish() : onEnd(); };
+      el.querySelector('#gq-x').onclick = () => { clearInterval(timer); clearTimeout(next); keyOff(); done ? finish() : onEnd(); };
       const feedback = (good, note) => {
         answered = true; done++; if (good) { ok++; streak++; best = Math.max(best, streak); } else streak = 0;
         const ms = Date.now() - t0;
@@ -239,7 +240,7 @@
         const extra = `<div class="geo-fb-row"><img class="geo-flag sm" src="${flagUrl(c[0])}" alt=""><div><b>${App.esc(c[2])}</b> · capitale : ${App.esc(capMain(c))}${q.pl ? `<div class="small">${App.esc(q.pl[1])} : ${PT[q.pl[0]][2](q.pl[3])}${q.pl[2].length > 1 ? ' · ' + q.pl[2].map(byIso).filter(Boolean).map((x) => App.esc(x[2])).join(', ') : ''}</div>` : infoLine(c, q.m)}${c[5] && !q.pl ? `<div class="small muted">${App.esc(c[5])}</div>` : ''}</div></div>${App.reportBtn('Géographie', q.id, q.pl ? q.pl[1] + ' : ' + q.pl[2].join(', ') : c[2] + ' (' + MODES[q.m].n + ')' + (inf(c[0]) ? ' · ' + inf(c[0]).slice(0, 5).join(' | ') : ''))}`;
         const fb = el.querySelector('#gq-fb');
         fb.innerHTML = `<div class="geo-fb ${good ? 'ok' : 'ko'}">${good ? (note === 'close' ? 'Presque : attention à l\'orthographe.' : 'Exact !') : 'Raté.'}${extra}${timed ? '' : `<button class="btn primary sm" id="gq-next" style="margin-top:10px">Continuer <span class="kbd">Entrée</span></button>`}</div>`;
-        if (timed) setTimeout(() => { i++; show(); }, good ? 450 : 1300);
+        if (timed) next = setTimeout(() => { i++; show(); }, good ? 450 : 1300);
         else { el.querySelector('#gq-next').onclick = () => { i++; show(); }; el.querySelector('#gq-next').focus(); }
       };
       if (typed) {
@@ -259,22 +260,22 @@
     };
     keyFn = (e) => {
       if (!el.isConnected) return keyOff();
-      if (e.target.tagName === 'INPUT') return;
+      if (/INPUT|TEXTAREA/.test(e.target.tagName) || document.querySelector('.modal-wrap')) return;
       if (!answered && /^[1-4]$/.test(e.key)) { const b = el.querySelector(`.quiz-opt[data-k="${+e.key - 1}"]`); if (b) b.click(); }
       else if (answered && e.key === 'Enter') { const n = el.querySelector('#gq-next'); if (n) n.click(); }
     };
     document.addEventListener('keydown', keyFn);
     const start = () => {
       show();
-      if (timed) timer = setInterval(() => { const t = el.querySelector('#gq-t'); const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000)); if (t) t.textContent = left; const bar = el.querySelector('#gq-bar'); if (bar) bar.style.width = (left / 60 * 100) + '%'; if (left <= 0 && !answered) finish(); }, 250);
+      if (timed) timer = setInterval(() => { if (!el.isConnected) { if (done) finish(); else { clearInterval(timer); keyOff(); } return; } const t = el.querySelector('#gq-t'); const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000)); if (t) t.textContent = left; const bar = el.querySelector('#gq-bar'); if (bar) bar.style.width = (left / 60 * 100) + '%'; if (left <= 0 && !answered) finish(); }, 250);
     };
     start();
   }
 
   /* ================= Pages ================= */
   let tab = 'play', atlasCont = 'Europe', atlasQ = '';
-  function mastery(m, conts) {
-    const cs = cards(); const now = Date.now(); const list = pool(conts || CONTS);
+  function mastery(cs, m, conts) {
+    const now = Date.now(); const list = pool(conts || CONTS);
     let seen = 0, solid = 0; list.forEach((c) => { const k = cs['geo:' + m + ':' + c[0]]; if (k) { seen++; if (k.S >= 7 && FSRS.currentR(k, now) > 0.85) solid++; } });
     return { seen, solid, total: list.length };
   }
@@ -296,7 +297,7 @@
         <div class="card" style="margin-top:14px"><div class="card-title">Types de questions</div><div class="row wrap" id="geo-modes" style="gap:6px">${Object.entries(MODES).map(([k, v]) => `<button class="chip geo-chip ${p.modes.includes(k) ? 'on' : ''}" data-m="${k}">${App.icon(v.icon, 13)}${v.n}</button>`).join('')}</div>
           <div class="card-title" style="margin-top:14px">Continents</div><div class="row wrap" id="geo-conts" style="gap:6px">${CONTS.map((k) => `<button class="chip geo-chip ${p.conts.includes(k) ? 'on' : ''}" data-c="${k}">${k}</button>`).join('')}</div>
           <div class="row wrap" style="margin-top:14px;gap:10px;align-items:center"><span class="small muted">Nouveaux pays par séance</span><div class="seg" id="geo-new">${[5, 10, 20, 40].map((n) => `<button data-n="${n}" class="${n === p.newPer ? 'on' : ''}">${n}</button>`).join('')}</div></div></div>
-        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:14px">
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));margin-top:14px">
           <div class="card"><h3 style="margin-bottom:4px">Contre la montre</h3><p class="small muted" style="margin:0 0 12px">60 secondes, un maximum de bonnes réponses. Record : <b>${S.get('best', 0)}</b></p><button class="btn" id="geo-timed">${App.icon('timer', 16)}Lancer</button></div>
           <div class="card"><h3 style="margin-bottom:4px">Partie libre</h3><p class="small muted" style="margin:0 0 12px">20 questions au hasard, sans effet sur vos révisions.</p><button class="btn" id="geo-free">${App.icon('repeat', 16)}Jouer</button></div>
         </div>`;
@@ -333,8 +334,8 @@
       draw();
     } else {
       main.innerHTML = `<div class="card geo-prog"><table><thead><tr><th></th>${Object.values(MODES).map((m) => `<th>${m.short}</th>`).join('')}</tr></thead><tbody>
-        ${CONTS.map((k) => `<tr><td><b>${k}</b></td>${Object.keys(MODES).map((m) => { const s = mastery(m, [k]); const pct = Math.round(s.solid / s.total * 100); return `<td><div class="geo-cell" style="--p:${pct}%"><span>${s.solid}/${s.total}</span></div></td>`; }).join('')}</tr>`).join('')}
-        <tr class="tot"><td><b>Monde</b></td>${Object.keys(MODES).map((m) => { const s = mastery(m); return `<td><b>${Math.round(s.solid / s.total * 100)}%</b><div class="small faint">${s.seen} vus</div></td>`; }).join('')}</tr></tbody></table>
+        ${CONTS.map((k) => `<tr><td><b>${k}</b></td>${Object.keys(MODES).map((m) => { const s = mastery(cs, m, [k]); const pct = Math.round(s.solid / s.total * 100); return `<td><div class="geo-cell" style="--p:${pct}%"><span>${s.solid}/${s.total}</span></div></td>`; }).join('')}</tr>`).join('')}
+        <tr class="tot"><td><b>Monde</b></td>${Object.keys(MODES).map((m) => { const s = mastery(cs, m); return `<td><b>${Math.round(s.solid / s.total * 100)}%</b><div class="small faint">${s.seen} vus</div></td>`; }).join('')}</tr></tbody></table>
         <p class="small muted" style="margin:10px 0 0">« Maîtrisé » = carte stable depuis au moins 7 jours et probabilité de rappel actuelle &gt; 85 %.</p></div>`;
     }
   }

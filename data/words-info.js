@@ -145,7 +145,7 @@ window.ECO_WORDS_INFO = {
 "perfunctory": ["/pəˈfʌŋktəri/", "cursory, superficial, token", "Latin perfunctorius, « qui s'acquitte d'une tâche »."],
 "obdurate": ["/ˈɒbdjʊrət/", "stubborn, intransigent, unyielding", "Latin obdurare « endurcir »."],
 "insidious": ["/ɪnˈsɪdiəs/", "stealthy, treacherous, subtle", "Latin insidiae « embuscade »."],
-"halitosis": ["/ˌhælɪˈtəʊsɪs/", "bad breath", "Latin halitus (haleine) + -osis ; popularisé par une publicité de Listerine (1920)."],
+"halitosis": ["/ˌhælɪˈtəʊsɪs/", "bad breath", "Latin halitus (haleine) + -osis ; popularisé par les publicités de Listerine (années 1920)."],
 "vellum": ["/ˈvɛləm/", "parchment, calfskin", "Ancien français velin, de veel (veau)."],
 "lambent": ["/ˈlæmbənt/", "flickering, softly glowing", "Latin lambere « lécher »."],
 "ersatz": ["/ˈɛəzæts/", "fake, substitute, imitation", "Allemand Ersatz « remplacement »."],

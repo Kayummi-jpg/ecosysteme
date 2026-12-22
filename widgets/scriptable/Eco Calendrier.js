@@ -41,6 +41,7 @@ if (fm.fileExists(syncPath)) {
       const end = new Date(y, m - 1, d);
       if (e.start) { const [h, mi] = e.start.split(":").map(Number); start.setHours(h, mi); }
       if (e.end) { const [h, mi] = e.end.split(":").map(Number); end.setHours(h, mi); } else if (e.start) { end.setTime(start.getTime() + 3600000); } else { end.setHours(23, 59); }
+      if (end < start) end.setDate(end.getDate() + 1); // évènement qui passe minuit
       events.push({ title: e.title, start, end, allDay: !e.start, color: new Color(e.color) });
     });
   } catch (err) { console.log("Sync illisible : " + err); }
@@ -151,7 +152,7 @@ if (config.runsInWidget) Script.setWidget(w);
 else await w.presentLarge();
 Script.complete();
 } catch (err) {
-  // En cas de problÃ¨me, le widget affiche l'erreur au lieu de rester vide
+  // En cas de problème, le widget affiche l'erreur au lieu de rester vide
   const ew = new ListWidget();
   const t1 = ew.addText("Erreur du widget"); t1.font = Font.boldSystemFont(13);
   const t2 = ew.addText(String(err)); t2.font = Font.systemFont(10); t2.minimumScaleFactor = 0.5;

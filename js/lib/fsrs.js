@@ -54,6 +54,7 @@
       c.D = nextDifficulty(c.D, grade);
       c.S = grade === 1 ? forgetStability(c.D, c.S, R) : recallStability(c.D, c.S, R, grade);
     }
+    c.D = +c.D.toFixed(2); c.S = +c.S.toFixed(3); // précision suffisante, stockage allégé
     c.reps += 1;
     c.last = now;
     if (grade === 1) {
@@ -92,5 +93,5 @@
     return (d / 365).toFixed(1).replace('.', ',') + ' ans';
   }
 
-  window.FSRS = { review, preview, newCard, currentR, retrievability, intervalFor, humanInterval, W, DAY };
+  window.FSRS = { review, preview, newCard, currentR, retrievability, humanInterval };
 })();

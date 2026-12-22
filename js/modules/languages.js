@@ -47,8 +47,11 @@
     const ex = (L.examples && L.examples[it[0]]) || [];
     return { id: L.id + ':' + it[0], lang: L.id, term: it[0], fr: it[1], roman: it[2] || '', ex: it[3] || ex[0] || '', exFr: it[4] || ex[1] || '', exRoman: it[5] || ex[2] || '', unit: ui, lesson: li, letter: /^\S \S$/.test(it[0]), custom: !!custom };
   }
+  let indexed = 0; // nombre d'unités indexées : le vocabulaire arrive en plusieurs fichiers (App.bigData)
   function index() {
-    if (INDEX) return INDEX;
+    const n = Object.values(LANGS()).reduce((s, L) => s + (L.units || []).length, 0);
+    if (INDEX && n === indexed) return INDEX;
+    indexed = n;
     prepare();
     INDEX = {}; GINDEX = {};
     Object.values(LANGS()).forEach((L) => {
@@ -73,7 +76,13 @@
   }
 
   const prefs = () => Object.assign({ retention: 0.9, autoplay: true, dailyGoal: 20, levels: {}, newPerDay: 12, production: true, prodPerDay: 15, zhTyping: 'pinyin', rate: 0.9 }, S.get('prefs', {}));
-  const cards = () => S.get('cards', {});
+  // Les cartes (des milliers) ne sont relues que si le texte enregistré a changé. Ne pas modifier l'objet renvoyé.
+  let cardsRaw = null, cardsMemo = {};
+  const cards = () => {
+    const raw = localStorage.getItem('eco:lang:cards');
+    if (raw !== cardsRaw) { cardsRaw = raw; cardsMemo = S.get('cards', {}); }
+    return cardsMemo;
+  };
   const saveCard = (c) => S.update('cards', {}, (all) => { all[c.id] = c; return all; });
   const saveCards = (list) => { if (list.length) S.update('cards', {}, (all) => { list.forEach((c) => { all[c.id] = c; }); return all; }); };
   const lessonKey = (L, ui, li) => L.units[ui].title + '#' + li;
@@ -187,7 +196,9 @@
     const mid = mode === 'cloze' ? '<span class="cloze-gap">' + '_'.repeat(Math.max(3, Math.min(10, base.length))) + '</span>' : '<b class="hl">' + esc(w) + '</b>';
     return esc(it.ex.slice(0, i)) + mid + esc(it.ex.slice(i + base.length));
   }
-  const repBtn = (it) => App.reportBtn(LANGS()[it.lang].name, it.id, it.term + ' = ' + it.fr + (it.ex ? ' · ' + it.ex + ' / ' + it.exFr : ''));
+  /** Page du mot dans le Wiktionnaire (sans article ni accent tonique) */
+  const wikt = (it) => 'https://fr.wiktionary.org/wiki/' + encodeURIComponent(it.term.normalize('NFD').replace(it.lang === 'ru' ? /\u0301/g : /^$/, '').normalize('NFC').replace(it.lang === 'es' ? /^(el|la|los|las|un|una)(\/\w+)? / : /^$/, ''));
+  const repBtn = (it) => `<a class="ev-src" href="${wikt(it)}" target="_blank" rel="noopener">Wiktionnaire</a> ` + App.reportBtn(LANGS()[it.lang].name, it.id, it.term + ' = ' + it.fr + (it.ex ? ' · ' + it.ex + ' / ' + it.exFr : ''));
   const exBlock = (it, opts) => (it.ex ? `<div class="ex-sent">${opts && opts.cloze ? inSentence(it, 'cloze') : inSentence(it)}${it.exRoman ? `<div class="small muted">${esc(it.exRoman)}</div>` : ''}${opts && opts.hideFr ? '' : `<div class="small muted ex-fr">${esc(it.exFr)}</div>`}</div>` : '') + (opts && opts.hideFr ? '' : repBtn(it));
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   function listen(lang, onText) {
@@ -384,7 +395,7 @@
   /** « Je connais déjà » : la leçon est validée et ses mots entrent en mémoire comme « Faciles ». */
   function markKnown(L, ui, li) {
     const now = Date.now(); const ret = prefs().retention; const les = L.units[ui].lessons[li];
-    const list = []; les.items.forEach((it) => { const id = L.id + ':' + it[0]; if (!cards()[id]) list.push(FSRS.review(FSRS.newCard(id), 4, now, ret)); });
+    const list = [], all = cards(); les.items.forEach((it) => { const id = L.id + ':' + it[0]; if (!all[id]) list.push(FSRS.review(FSRS.newCard(id), 4, now, ret)); });
     saveCards(list);
     S.update('lessons', {}, (all) => { const p = all[L.id] = all[L.id] || {}; const k = lessonKey(L, ui, li); p[k] = { done: Math.max(1, (p[k] && p[k].done) || 0), last: App.dateKey(), known: true }; return all; });
   }
@@ -402,7 +413,17 @@
     opts = opts || {};
     const idx = index();
     const pool = Object.values(idx).filter((x) => x.lang === L.id && !x.custom);
-    const distract = (item, field) => App.shuffle(pool.filter((x) => x.id !== item.id && x[field] !== item[field] && x.letter === item.letter)).slice(0, 3);
+    const pools = [pool.filter((x) => !x.letter), pool.filter((x) => x.letter)];
+    // Tirage au hasard sans mélanger toute la langue ; aucun choix ne doit pouvoir être une 2e bonne réponse (même sens, même mot, même son à l'écoute)
+    const distract = (item, listening) => {
+      const src = pools[item.letter ? 1 : 0]; const out = [];
+      const clash = (a, b) => a.term === b.term || a.fr === b.fr || (listening && !!a.roman && a.roman === b.roman);
+      for (let n = 0; n < 300 && src.length && out.length < 3; n++) {
+        const x = src[App.rand(0, src.length - 1)];
+        if (!clash(x, item) && !out.some((y) => clash(x, y))) out.push(x);
+      }
+      return out;
+    };
     const romanHint = L.id === 'zh' ? 'en pinyin (tons facultatifs) ou en caractères' : L.id === 'ru' ? 'en cyrillique ou en translittération' : '';
 
     // File d'exercices : chaque mot est vu sous plusieurs angles (reconnaissance → écoute → contexte → production)
@@ -441,22 +462,22 @@
         if (prefs().autoplay) say(it);
         const next = () => { doneCount++; step(); };
         body.querySelector('#ls-next').onclick = next;
-        keyHandler = (e) => { if (e.key === 'Enter') next(); };
+        keyHandler = (e) => { if (e.key === 'Enter') { e.preventDefault(); next(); } };
         bindQuit(); return;
       }
       let prompt, termHtml, options = null, answer = it, isTyping = false;
       if (q.kind === 't2f') {
         prompt = 'Que signifie…'; termHtml = esc(it.term) + (it.roman ? `<div class="flash-sub">${esc(it.roman)}</div>` : '');
-        options = App.shuffle([it].concat(distract(it, 'fr')));
+        options = App.shuffle([it].concat(distract(it)));
       } else if (q.kind === 'f2t') {
         prompt = 'Comment dit-on…'; termHtml = esc(it.fr);
-        options = App.shuffle([it].concat(distract(it, 'term')));
+        options = App.shuffle([it].concat(distract(it)));
       } else if (q.kind === 'listen') {
         prompt = 'Écoutez et choisissez'; termHtml = `<button class="btn lg" id="ls-play">${App.icon('volume', 22)}Réécouter</button>`;
-        options = App.shuffle([it].concat(distract(it, 'term')));
+        options = App.shuffle([it].concat(distract(it, true)));
       } else if (q.kind === 'cloze') {
         prompt = 'Complétez la phrase'; termHtml = `<div class="ex-sent big">${inSentence(it, 'cloze')}<div class="small muted ex-fr">${esc(it.exFr)}</div></div>`;
-        options = App.shuffle([it].concat(distract(it, 'term')));
+        options = App.shuffle([it].concat(distract(it)));
       } else {
         isTyping = true;
         prompt = 'Écrivez en ' + L.name.toLowerCase() + (romanHint ? ' — ' + romanHint : ''); termHtml = esc(it.fr);
@@ -491,7 +512,7 @@
         body.querySelector('#ls-check').onclick = doCheck;
         inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); doCheck(); } };
         body.querySelector('#ls-dunno').onclick = () => { if (!body.querySelector('.feedback')) { inp.disabled = true; resolve(false); } };
-        const mic = body.querySelector('#ls-mic'); if (mic) mic.onclick = () => listen(L.id, (alts) => { const hit = alts.find((a) => check(it, a).res !== 'wrong'); inp.value = hit || alts[0]; doCheck(); });
+        const mic = body.querySelector('#ls-mic'); if (mic) mic.onclick = () => listen(L.id, (alts) => { if (!inp.isConnected) return; const hit = alts.find((a) => check(it, a).res !== 'wrong'); inp.value = hit || alts[0]; doCheck(); });
         bindAccents(body, inp);
       } else {
         const choose = (k) => {
@@ -509,13 +530,13 @@
 
     const finish = () => {
       keyHandler = null;
-      const now = Date.now(); const ret = prefs().retention; const list = []; let introduced = 0;
+      const now = Date.now(); const ret = prefs().retention; const list = []; let introduced = 0; const all = cards();
       items.forEach((it) => {
         const e = errors[it.id] || 0;
         const grade = e === 0 ? 3 : e === 1 ? 2 : 1;
-        const existing = cards()[it.id];
+        const existing = all[it.id];
         let c;
-        if (existing && existing.state === 'review') {
+        if (existing && existing.state !== 'new') {
           if (opts.practice) return; // la pratique libre ne fausse pas le planning FSRS
           c = FSRS.review(existing, grade, now, ret);
         } else {
@@ -575,7 +596,7 @@
       const next = Object.values(cards()).filter((c) => { const i = info(c.id); return i && (!lang || i.lang === lang); }).sort((a, b) => a.due - b.due)[0];
       const L = lang && LANGS()[lang]; const pl = L && plan(L);
       body.innerHTML = `<div class="card empty" style="padding:40px"><div class="big-mark">${App.icon('check', 24)}</div><h2>Révisions à jour</h2>
-        <p>${next ? 'Prochaine révision : ' + new Date(next.due).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' }) : 'Commencez une leçon pour créer vos premières cartes.'}</p>
+        <p>${next ? 'Prochaine révision : ' + new Date(next.due).toLocaleString('fr-FR', Object.assign({ weekday: 'long', hour: '2-digit', minute: '2-digit' }, next.due - Date.now() > 6 * DAY ? { day: 'numeric', month: 'long' } : {})) : 'Commencez une leçon pour créer vos premières cartes.'}</p>
         <div class="row" style="justify-content:center">${pl && pl.next && pl.newLeft ? '<button class="btn primary" id="rv-new">Apprendre de nouveaux mots</button>' : ''}${lang ? '' : '<a class="btn" href="#/lang">Retour aux langues</a>'}</div></div>`;
       const nb = body.querySelector('#rv-new'); if (nb) nb.onclick = () => openLesson(body, L, pl.next.ui, pl.next.li);
       return;
@@ -591,7 +612,7 @@
     const grade = (c, g, it) => {
       if (it) saveNote(it);
       const upd = FSRS.review(c, g, Date.now(), ret);
-      saveCard(upd); logReview(c.id, g, info(c.id).kind); results[g]++; doneN++; queue.shift();
+      saveCard(upd); logReview(c.id, g, info(c.id).kind); markActive(1); results[g]++; doneN++; queue.shift();
       if (upd.due - Date.now() < 20 * 60000) queue.splice(Math.min(queue.length, 4), 0, upd); // revient quelques cartes plus loin
       show();
     };
@@ -654,7 +675,7 @@
       body.querySelector('#ls-check').onclick = doCheck;
       inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); doCheck(); } };
       body.querySelector('#ls-dunno').onclick = () => { if (!body.querySelector('.feedback')) answer('wrong'); };
-      const mic = body.querySelector('#ls-mic'); if (mic) mic.onclick = () => listen(L.id, (alts) => { const hit = alts.find((a) => check(it, a).res !== 'wrong'); inp.value = hit || alts[0]; doCheck(); });
+      const mic = body.querySelector('#ls-mic'); if (mic) mic.onclick = () => listen(L.id, (alts) => { if (!inp.isConnected) return; const hit = alts.find((a) => check(it, a).res !== 'wrong'); inp.value = hit || alts[0]; doCheck(); });
     };
     // 3) Grammaire : phrase à trous
     const showGram = (c, g, L) => {
@@ -685,19 +706,21 @@
     };
     const done = () => {
       keyHandler = null;
-      markActive(Math.max(1, doneN));
       const mins = Math.max(1, Math.round((Date.now() - t0) / 60000));
       const L = lang && LANGS()[lang]; const pl = L && plan(L);
       body.innerHTML = `<div class="card lesson-box" style="text-align:center;padding:34px"><div class="big-mark">${App.icon('sparkles', 24)}</div><h2>Révisions terminées</h2>
         <div class="stats" style="margin:18px 0;justify-content:center"><div class="stat"><b>${doneN}</b><span>révisions</span></div><div class="stat"><b>${Math.round((doneN - results[1]) / Math.max(1, doneN) * 100)} %</b><span>retenus</span></div><div class="stat"><b>${mins} min</b><span>durée</span></div></div>
         <div class="row" style="justify-content:center">${opts.then && pl && pl.next && pl.newLeft ? '<button class="btn primary" id="rv-then">Continuer : mots nouveaux</button>' : ''}<a class="btn ${opts.then && pl && pl.next && pl.newLeft ? '' : 'primary'}" href="#/lang${lang ? '/' + lang : ''}">Terminer</a></div></div>`;
+      // « Terminer » vers l'adresse déjà affichée : aucun changement de page, on redessine nous-mêmes
+      const end = body.querySelector('a.btn');
+      end.onclick = () => { if (lang && location.hash === end.getAttribute('href')) { tab = 'path'; renderLang(elRef); } };
       const th = body.querySelector('#rv-then'); if (th) th.onclick = () => openLesson(body, L, pl.next.ui, pl.next.li);
     };
     show();
   }
   const gapHtml = (q) => esc(q).replace(/_{2,}/, '<span class="cloze-gap">_____</span>');
   let keyHandler = null;
-  const onKey = (e) => { if (keyHandler && document.querySelector('.lesson-top, .lesson-box, .rd-view')) keyHandler(e); };
+  const onKey = (e) => { if (keyHandler && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && document.querySelector('.lesson-top, .lesson-box, .rd-view')) keyHandler(e); };
 
   /* ================= Lecture guidée (input compréhensible) ================= */
   function renderReadings(body, L) {
@@ -730,10 +753,10 @@
       return null;
     };
     const sentences = r.text.split(/(?<=[.!?。！？])\s*/).filter((s) => s.trim());
+    // chinois : segmentation gourmande sur le glossaire + vocabulaire du cours
+    const dict = L.id === 'zh' ? new Set(Object.keys(gloss).concat(Object.values(idx).filter((x) => x.lang === 'zh').map((x) => x.term))) : null;
     const tokenHtml = (s) => {
-      if (L.id === 'zh') {
-        // chinois : segmentation gourmande sur le glossaire + vocabulaire du cours
-        const dict = new Set(Object.keys(gloss).concat(Object.values(idx).filter((x) => x.lang === 'zh').map((x) => x.term)));
+      if (dict) {
         let out = '', i = 0;
         while (i < s.length) {
           let hit = '';
@@ -817,7 +840,7 @@
   }
   function grammarView(body, L, g) {
     const ids = g.drills.map((_, k) => L.id + ':g:' + g.id + ':' + k);
-    const inRev = ids.filter((id) => cards()[id]).length;
+    const all = cards(); const inRev = ids.filter((id) => all[id]).length;
     body.innerHTML = `<div class="rd-view"><button class="btn ghost sm" id="gr-back">${App.icon('left', 14)}Grammaire</button>
       <h2 style="margin:14px 0 6px">${esc(g.title)}</h2><div class="explain">${g.explain}</div>
       <div class="row wrap" style="margin-top:16px"><button class="btn primary" id="gr-go">${App.icon('zap', 16)}S'entraîner (${g.drills.length})</button>
@@ -825,7 +848,7 @@
       <h3 style="margin-top:22px">Exemples</h3>${g.drills.slice(0, 4).map((d) => `<div class="word-row"><span>${esc(d[0].replace(/_{2,}/, d[1].split('|')[0]))}</span>${d[2] ? ` <span class="small muted">— ${esc(d[2])}</span>` : ''}</div>`).join('')}</div>`;
     body.querySelector('#gr-back').onclick = () => renderGrammar(body, L);
     body.querySelector('#gr-add').onclick = () => {
-      const now = Date.now(); const list = ids.filter((id) => !cards()[id]).map((id, k) => Object.assign(FSRS.newCard(id), { due: now + k * 60000 }));
+      const now = Date.now(), have = cards(); const list = ids.filter((id) => !have[id]).map((id, k) => Object.assign(FSRS.newCard(id), { due: now + k * 60000 }));
       saveCards(list); App.toast(list.length + ' exercice(s) ajoutés à vos révisions'); grammarView(body, L, g);
     };
     body.querySelector('#gr-go').onclick = () => drill(body, L, g, App.shuffle(g.drills.map((d, i) => i)));
@@ -874,10 +897,13 @@
     const idx = index(); const cs = cards();
     const items = Object.values(idx).filter((x) => x.lang === L.id);
     const learned = items.filter((x) => cs[x.id]);
-    const leeches = learned.filter((x) => (cs[x.id].lapses || 0) + ((cs[x.id + '#p'] || {}).lapses || 0) >= 4);
+    const leeches = new Set(learned.filter((x) => (cs[x.id].lapses || 0) + ((cs[x.id + '#p'] || {}).lapses || 0) >= 4));
     let filter = 'all';
+    const PAGE = 200; let shown = PAGE;
+    const hay = new Map(); // texte de recherche de chaque mot, calculé une seule fois
+    const haystack = (x) => { let h = hay.get(x.id); if (h === undefined) hay.set(x.id, h = App.normalize(x.term + ' ' + x.fr + ' ' + x.roman)); return h; };
     body.innerHTML = `<div class="card"><div class="row wrap" style="margin-bottom:10px"><b>${learned.length}</b>&nbsp;mots appris sur ${items.length}<span class="spacer"></span>
-        <div class="seg" id="lw-f"><button data-f="all" class="on">Tous</button><button data-f="learned">Appris</button><button data-f="leech">Récalcitrants (${leeches.length})</button><button data-f="custom">Ajoutés</button></div>
+        <div class="seg" id="lw-f"><button data-f="all" class="on">Tous</button><button data-f="learned">Appris</button><button data-f="leech">Récalcitrants (${leeches.size})</button><button data-f="custom">Ajoutés</button></div>
         <input type="search" id="lc-q" placeholder="Rechercher…" style="max-width:220px"></div>
       <details style="margin-bottom:12px"><summary class="small" style="font-weight:600">Ajouter un mot à moi</summary>
         <div class="row wrap" style="margin-top:8px"><input type="text" id="cw-t" placeholder="Mot (${L.name.toLowerCase()})" lang="${L.tts}" style="flex:1;min-width:140px"><input type="text" id="cw-f" placeholder="Traduction" style="flex:1;min-width:140px">${L.id !== 'es' ? `<input type="text" id="cw-r" placeholder="${L.id === 'zh' ? 'pinyin' : 'translittération'}" style="width:140px">` : ''}
@@ -885,15 +911,17 @@
       <table class="list"><thead><tr><th>Mot</th><th>Sens</th><th>Rappel</th><th>Prochaine</th><th></th></tr></thead><tbody id="lc-rows"></tbody></table></div>`;
     const draw = () => {
       const q = App.normalize(body.querySelector('#lc-q').value || '');
-      const list = items.filter((x) => (filter === 'all' || (filter === 'learned' && cs[x.id]) || (filter === 'leech' && leeches.includes(x)) || (filter === 'custom' && x.custom)) && (!q || App.normalize(x.term + ' ' + x.fr + ' ' + x.roman).includes(q)));
-      body.querySelector('#lc-rows').innerHTML = list.slice(0, 400).map((x) => {
+      const list = items.filter((x) => (filter === 'all' || (filter === 'learned' && cs[x.id]) || (filter === 'leech' && leeches.has(x)) || (filter === 'custom' && x.custom)) && (!q || haystack(x).includes(q)));
+      const memo = notes();
+      body.querySelector('#lc-rows').innerHTML = list.slice(0, shown).map((x) => {
         const c = cs[x.id]; const r = FSRS.currentR(c); const p = cs[x.id + '#p'];
-        return `<tr><td><b>${esc(x.term)}</b> <span class="muted small">${esc(x.roman)}</span> <button class="icon-btn sm-ic" data-say="${esc(x.id)}" aria-label="Écouter">${App.icon('volume', 14)}</button>${notes()[x.id] ? `<div class="small mnemo">${esc(notes()[x.id])}</div>` : ''}</td><td>${esc(x.fr)}</td>
+        return `<tr><td><b>${esc(x.term)}</b> <span class="muted small">${esc(x.roman)}</span> <button class="icon-btn sm-ic" data-say="${esc(x.id)}" aria-label="Écouter">${App.icon('volume', 14)}</button>${memo[x.id] ? `<div class="small mnemo">${esc(memo[x.id])}</div>` : ''}</td><td>${esc(x.fr)}</td>
           <td>${r == null ? '<span class="faint small">non appris</span>' : `<div class="progress" style="width:70px" title="Compréhension ${Math.round(r * 100)} %"><i style="width:${Math.round(r * 100)}%;background:${r > .85 ? 'var(--ok)' : r > .6 ? 'var(--warn)' : 'var(--bad)'}"></i></div>${p ? `<div class="small faint">production ${FSRS.currentR(p) != null ? Math.round(FSRS.currentR(p) * 100) + ' %' : 'nouvelle'}</div>` : ''}`}</td>
           <td class="small muted">${c ? (c.due <= Date.now() ? '<b style="color:var(--accent)">maintenant</b>' : FSRS.humanInterval(c.due - Date.now())) : '—'}</td>
           <td><button class="icon-btn sm-ic" data-note="${esc(x.id)}" title="Moyen mnémotechnique">${App.icon('pen', 14)}</button>${x.custom ? `<button class="icon-btn sm-ic" data-del="${esc(x.term)}" title="Supprimer">${App.icon('trash', 14)}</button>` : ''}</td></tr>`;
-      }).join('') + (list.length > 400 ? `<tr><td colspan="5" class="small muted">… ${list.length - 400} autres : affinez la recherche</td></tr>` : '');
+      }).join('') + (list.length > shown ? `<tr><td colspan="5"><button class="btn sm" id="lw-more">Afficher plus (${list.length - shown} autres)</button></td></tr>` : '');
       bindSay(body);
+      const more = body.querySelector('#lw-more'); if (more) more.onclick = () => { shown += PAGE; draw(); };
       body.querySelectorAll('[data-note]').forEach((b) => b.onclick = () => {
         const id = b.dataset.note; const it = idx[id];
         const m = App.modal('Moyen mnémotechnique', `<p class="small muted" style="margin-top:0"><b>${esc(it.term)}</b> — ${esc(it.fr)}. La <b>méthode des mots-clés</b> (Atkinson, 1975) relie le son du mot à une image mentale frappante : c'est l'une des techniques les plus efficaces pour les mots qui ne « rentrent » pas.</p>
@@ -907,8 +935,8 @@
         reindex(); renderWords(body, L);
       });
     };
-    body.querySelector('#lw-f').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; body.querySelectorAll('#lw-f button').forEach((x) => x.classList.toggle('on', x === b)); draw(); };
-    body.querySelector('#lc-q').oninput = draw;
+    body.querySelector('#lw-f').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; shown = PAGE; body.querySelectorAll('#lw-f button').forEach((x) => x.classList.toggle('on', x === b)); draw(); };
+    body.querySelector('#lc-q').oninput = () => { shown = PAGE; draw(); };
     body.querySelector('#cw-add').onclick = () => {
       const t = body.querySelector('#cw-t').value.trim(), f = body.querySelector('#cw-f').value.trim();
       if (!t || !f) return App.toast('Mot et traduction requis');
@@ -931,10 +959,11 @@
     // Rétention réelle (30 derniers jours) : part des révisions réussies, par type de carte
     const log = S.get('revlog', []).filter((x) => x[0] > now - 30 * DAY && info(x[1]) && info(x[1]).lang === L.id);
     const rate = (k) => { const l = log.filter((x) => !k || x[3] === k); return l.length ? Math.round(l.filter((x) => x[2] > 1).length / l.length * 100) + ' %' : '—'; };
-    const perDay = Array.from({ length: 14 }, (_, d) => { const k = App.dateKey(new Date(now - (13 - d) * DAY)); return log.filter((x) => App.dateKey(new Date(x[0])) === k).length; });
+    const byDay = {}; log.forEach((x) => { const k = App.dateKey(new Date(x[0])); byDay[k] = (byDay[k] || 0) + 1; });
+    const perDay = Array.from({ length: 14 }, (_, d) => { const k = new Date(now); k.setDate(k.getDate() - (13 - d)); return byDay[App.dateKey(k)] || 0; });
     const kinds = { rec: 0, prod: 0, gram: 0 }; lc.forEach((c) => { kinds[info(c.id).kind]++; });
     body.innerHTML = `
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))">
         <div class="card"><div class="card-title">Vos cartes</div><div class="stats">
           <div class="stat"><b>${kinds.rec}</b><span>compréhension</span></div><div class="stat"><b>${kinds.prod}</b><span>production</span></div><div class="stat"><b>${kinds.gram}</b><span>grammaire</span></div>
           <div class="stat"><b>${dueCards(L.id).length}</b><span>à réviser</span></div></div>
@@ -950,7 +979,7 @@
           <div class="small muted">Rappel moyen prévu de vos cartes sur ${days} jours sans aucune révision.</div></div>
       </div>
       <div class="card stack" style="margin-top:16px"><div class="card-title">Réglages d'apprentissage</div>
-        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px">
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px">
           <label class="field"><span>Rétention cible : <b id="rt-v">${Math.round(p.retention * 100)} %</b></span><input type="range" id="rt" min="0.8" max="0.97" step="0.01" value="${p.retention}" style="width:100%">
             <span class="small muted" style="font-weight:400">90 % : le meilleur rapport effort / mémoire pour la plupart des gens.</span></label>
           <label class="field"><span>Mots nouveaux par jour et par langue : <b id="np-v">${p.newPerDay}</b></span><input type="range" id="np" min="3" max="40" step="1" value="${p.newPerDay}" style="width:100%">
@@ -960,7 +989,7 @@
         <label class="row"><input type="checkbox" id="pr" ${p.production ? 'checked' : ''}> Cartes de production (écrire le mot à partir du français) — fortement recommandé</label>
         <label class="row"><input type="checkbox" id="ap" ${p.autoplay ? 'checked' : ''}> Lecture audio automatique</label></div>
       <div class="card stack" style="margin-top:16px"><h2>Comment fonctionne votre mémoire</h2>
-        <p class="muted" style="margin:6px 0 0">Un souvenir s'efface vite après l'apprentissage, puis de plus en plus lentement (courbe de l'oubli, Ebbinghaus 1885). Chaque révision faite <i>juste avant</i> l'oubli rend le souvenir plus <b>stable</b>. FSRS modélise chaque carte par sa <b>stabilité</b> et sa <b>difficulté</b> avec R(t) = (1 + 19/81 · t/S)<sup>−0,5</sup>, et planifie la révision quand R atteint votre rétention cible.</p>
+        <p class="muted" style="margin:6px 0 0">Un souvenir s'efface vite après l'apprentissage, puis de plus en plus lentement (courbe de l'oubli, Ebbinghaus 1885). Chaque révision faite <i>juste avant</i> l'oubli rend le souvenir plus <b>stable</b>. La version FSRS-4.5 utilisée ici modélise chaque carte par sa <b>stabilité</b> et sa <b>difficulté</b> avec R(t) = (1 + 19/81 · t/S)<sup>−0,5</sup>, et planifie la révision quand R atteint votre rétention cible.</p>
         <div class="curve-wrap">${sawtooth(sim, p.retention)}</div>
         <div class="small muted">Simulation : un mot révisé à chaque fois que la probabilité de rappel atteint ${Math.round(p.retention * 100)} % — révisions aux jours ${sim.reviews.map((x) => Math.round(x)).join(', ')}.</div></div>`;
     const bind = (id, key, fmt, num) => { const r = body.querySelector('#' + id); r.oninput = () => body.querySelector('#' + id + '-v').textContent = fmt(r.value); r.onchange = () => { const o = {}; o[key] = num ? +r.value : r.value; S.set('prefs', Object.assign(prefs(), o)); }; };
@@ -1016,10 +1045,10 @@
 
   /* ================= Méthode : ce que dit la science ================= */
   const METHOD = [
-    ['Répétition espacée', 'Revoir une information à intervalles croissants est bien plus efficace que de la répéter d\'affilée (effet d\'espacement, Cepeda et al. 2006, méta-analyse de 254 études). FSRS calcule pour chaque carte le meilleur moment.', 'Faites vos révisions chaque jour, même 10 minutes : c\'est la régularité qui compte.'],
+    ['Répétition espacée', 'Revoir une information à intervalles croissants est bien plus efficace que de la répéter d\'affilée (effet d\'espacement, Cepeda et al. 2006, méta-analyse de 317 expériences). FSRS calcule pour chaque carte le meilleur moment.', 'Faites vos révisions chaque jour, même 10 minutes : c\'est la régularité qui compte.'],
     ['Rappel actif (effet de test)', 'Se tester renforce davantage la mémoire que relire (Roediger & Karpicke 2006). Produire le mot (le taper) est plus exigeant — donc plus efficace — que le reconnaître parmi des choix.', 'Les cartes de production arrivent automatiquement quand un mot est stable. Répondez toujours avant de regarder.'],
     ['Difficultés désirables', 'Un apprentissage un peu difficile (rappel, génération, entrelacement) ralentit la séance mais améliore la rétention à long terme (Bjork 1994).', 'Une erreur suivie de la correction est utile : ne vous découragez pas, le mot raté revient plus tôt.'],
-    ['Entrelacement', 'Mélanger les types d\'exercices, les sujets et même les langues aide à discriminer et à retrouver la bonne information (Rohrer & Taylor 2007).', '« Réviser tout » mélange vos langues ; les leçons alternent les angles (sens, écoute, contexte, écriture).'],
+    ['Entrelacement', 'Mélanger les types de problèmes aide à retrouver la bonne méthode (Rohrer & Taylor 2007, en mathématiques) ; l\'étendre aux langues reste une extrapolation.', '« Réviser tout » mélange vos langues ; les leçons alternent les angles (sens, écoute, contexte, écriture).'],
     ['Contexte et input compréhensible', 'On acquiert une langue en comprenant beaucoup de messages un peu au-dessus de son niveau (Krashen). Les mots appris en phrases se réemploient mieux.', 'Lisez un texte par jour dans l\'onglet « Lire » ; ajoutez-y les mots inconnus d\'un toucher.'],
     ['Double codage et production orale', 'Associer le son, l\'écrit et le sens multiplie les chemins d\'accès (Paivio). Répéter à voix haute (production effect, MacLeod 2010) et imiter l\'audio (shadowing) améliorent mémoire et prononciation.', 'Écoutez chaque phrase et répétez-la ; utilisez le micro pour répondre à voix haute.'],
     ['Mnémotechnique pour les mots récalcitrants', 'La méthode des mots-clés (Atkinson & Raugh 1975) relie le son du mot étranger à une image : très efficace pour le vocabulaire difficile.', 'Après 4 oublis, l\'app vous propose d\'écrire votre image mentale ; elle s\'affiche ensuite au dos de la carte.'],
@@ -1027,10 +1056,10 @@
   ];
   function renderMethod(body) {
     body.innerHTML = `<p class="muted" style="max-width:720px;margin-top:0">Ce module applique les résultats les plus solides de la psychologie cognitive. Voici ce qu'ils disent, et ce que vous pouvez en faire.</p>
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">${METHOD.map(([t, w, h]) => `<div class="card"><h3 style="margin-bottom:6px">${t}</h3><p style="margin:0 0 8px">${w}</p><p class="small" style="margin:0;color:var(--accent)">${h}</p></div>`).join('')}</div>`;
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))">${METHOD.map(([t, w, h]) => `<div class="card"><h3 style="margin-bottom:6px">${t}</h3><p style="margin:0 0 8px">${w}</p><p class="small" style="margin:0;color:var(--accent)">${h}</p></div>`).join('')}</div>`;
   }
 
-  App.onData(() => { if (INDEX) reindex(); });
+  App.onData(() => { if (INDEX) reindex(); }, 'lang');
 
   App.registerModule({
     id: 'lang',

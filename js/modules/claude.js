@@ -16,7 +16,7 @@
   const qcards = () => S.get('qcards', {});          // cartes FSRS des questions de quiz
   const lessonKey = (ch, l) => ch.id + '/' + l.id;
   const allLessons = () => C().chapters.flatMap((ch) => ch.lessons.map((l) => ({ ch, l, key: lessonKey(ch, l) })));
-  const nextLesson = () => allLessons().find((x) => !done()[x.key]);
+  const nextLesson = () => { const d = done(); return allLessons().find((x) => !d[x.key]); };
   const DECK = 'Claude & Claude Code';
 
   function render(el, params) {
@@ -58,6 +58,7 @@
       <div class="cl-kicker">Chapitre ${chNum} · ${esc(ch.title)} · ${l.min} min</div>
       <h1>${esc(l.title)}</h1>
       <div class="cl-text">${l.body}</div>
+      ${App.sourcesHtml('claude:' + key)}
       ${App.reportBtn('Cours Claude', 'claude:' + key, l.title)}
       <aside class="cl-points"><div class="card-title">À retenir</div><ul>${l.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></aside>
       <section class="cl-quiz"><div class="card-title">Vérifiez</div><div id="cl-q"></div></section>
@@ -84,7 +85,7 @@
     const cb = el.querySelector('#cl-cards');
     if (cb) cb.onclick = () => {
       if (!App.flash) return App.toast('Module Flashcards indisponible');
-      let deck = App.flash.decks().find((d) => d.name === DECK); if (!deck) deck = App.flash.newDeck(DECK, { id: 'claude', color: '#b4532a', created: 0 });
+      const decks = App.flash.decks(); let deck = decks.find((d) => d.id === 'claude') || decks.find((d) => d.name === DECK); // l'id d'abord : un paquet renommé n'est pas recréé en double if (!deck) deck = App.flash.newDeck(DECK, { id: 'claude', color: '#b4532a', created: 0 });
       const existing = new Set(Object.values(App.flash.cards()).filter((c) => c.deck === deck.id).map((c) => c.front));
       const fresh = l.cards.filter(([f]) => !existing.has(f));
       fresh.forEach(([f, b]) => App.flash.createBasic(deck.id, { front: f, back: b, tags: 'claude ' + ch.id }));
@@ -113,7 +114,7 @@
     const due = dueQuestions(); const pool = questionPool(true); const qc = qcards();
     const seen = pool.filter((x) => qc[x.id]); const known = seen.filter((x) => { const r = FSRS.currentR(qc[x.id]); return r != null && r > 0.85; }).length;
     const hist = S.get('quizLog', []);
-    body.innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+    body.innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))">
       <div class="card"><div class="card-title">Révision espacée</div>
         <p class="muted" style="margin-top:0">Les questions des leçons lues reviennent juste avant que vous ne les oubliiez.</p>
         <div class="stats" style="margin:14px 0"><div class="stat"><b>${due.length}</b><span>à revoir maintenant</span></div><div class="stat"><b>${known}/${pool.length}</b><span>bien mémorisées</span></div></div>
@@ -217,7 +218,7 @@
     body.querySelector('#ws-cmp').onclick = () => {
       if (txt.value.trim().length < 15) return App.toast('Écrivez d\'abord votre version');
       const r = body.querySelector('#ws-res');
-      r.innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-top:18px">
+      r.innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));margin-top:18px">
         <div class="card"><div class="card-title">Une version forte</div><pre class="cl-good">${esc(w.good)}</pre></div>
         <div class="card"><div class="card-title">Votre version contient…</div>${w.check.map((c, i) => `<label class="row cl-chk"><input type="checkbox" data-c="${i}" ${prev && prev.checks && prev.checks[i] ? 'checked' : ''}>${esc(c)}</label>`).join('')}
           <div class="row" style="margin-top:14px"><span class="small muted" id="ws-score"></span><span class="spacer"></span><button class="btn sm primary" id="ws-save">Enregistrer</button></div></div></div>`;
@@ -233,7 +234,7 @@
   }
 
   let keyHandler = null;
-  const onKey = (e) => { if (keyHandler && !/INPUT|TEXTAREA/.test(e.target.tagName)) keyHandler(e); };
+  const onKey = (e) => { if (keyHandler && !/INPUT|TEXTAREA/.test(e.target.tagName) && !document.querySelector('.modal-wrap')) keyHandler(e); };
 
   App.registerModule({
     id: 'claude',
@@ -252,6 +253,6 @@
         <div class="progress" style="margin-bottom:12px"><i style="width:${n / Math.max(1, all.length) * 100}%"></i></div>
         ${nx ? `<a class="row" href="#/claude/lesson/${nx.ch.id}/${nx.l.id}" style="text-decoration:none"><span class="small muted">Suite :</span><b style="flex:1;font-size:14px">${esc(nx.l.title)}</b>${App.icon('right', 16)}</a>` : '<span class="small muted">Parcours terminé.</span>'}`;
     },
-    widgetData() { const all = allLessons(), d = done(); return { done: all.filter((x) => d[x.key]).length, total: all.length, due: dueQuestions().length, dues: questionPool(true).map((x) => qcards()[x.id]).filter(Boolean).map((c) => c.due) }; },
+    widgetData() { const all = allLessons(), d = done(), qc = qcards(); return { done: all.filter((x) => d[x.key]).length, total: all.length, due: dueQuestions().length, dues: questionPool(true).map((x) => qc[x.id]).filter(Boolean).map((c) => c.due) }; },
   });
 })();

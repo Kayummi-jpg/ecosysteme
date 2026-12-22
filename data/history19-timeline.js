@@ -107,7 +107,7 @@ window.ECO_H19.events = [
   [1912, "Abdication de Puyi : République de Chine ; naufrage du Titanic ; protectorat français sur le Maroc", "Asie", "asie"],
   [1912, "Première guerre balkanique", "Europe", "ottoman"],
   [1913, "Seconde guerre balkanique ; loi des trois ans en France", "Europe", "1914"],
-  [1914, "28 juin : attentat de Sarajevo ; août : début de la Première Guerre mondiale ; ouverture du canal de Panama", "Europe", "1914"],
+  [1914, "28 juin : attentat de Sarajevo ; 28 juillet : début de la Première Guerre mondiale ; 15 août : ouverture du canal de Panama", "Europe", "1914"],
 ];
 window.ECO_H19.people = [
   ["Napoléon Bonaparte", "1769-1821", "Empereur des Français", "Premier consul puis empereur ; Code civil, conquêtes européennes, vaincu à Waterloo.", "napoleon"],

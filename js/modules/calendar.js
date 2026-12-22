@@ -28,10 +28,10 @@
   const REMIND = [[0, 'Aucun'], [5, '5 min avant'], [10, '10 min avant'], [15, '15 min avant'], [30, '30 min avant'], [60, '1 h avant'], [120, '2 h avant'], [1440, 'La veille']];
   const NTH = ['1er', '2e', '3e', '4e', 'dernier'];
 
-  const cats = () => S.get('categories', DEFAULT_CATS);
-  const prefs = () => Object.assign({}, DEFAULT_PREFS, S.get('prefs', {}));
+  const cats = () => S.peek('categories', DEFAULT_CATS);
+  const prefs = () => Object.assign({}, DEFAULT_PREFS, S.peek('prefs', {}));
   const savePrefs = (o) => S.set('prefs', Object.assign(prefs(), o));
-  const events = () => S.get('events', []);
+  const events = () => S.peek('events', []);
   const catOf = (id) => cats().find((c) => c.id === id) || cats()[0] || { color: '#b4532a', name: '—' };
   const toMin = (t) => { if (!t) return 0; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
   const fromMin = (m) => { m = Math.max(0, Math.min(24 * 60 - 1, Math.round(m))); return App.pad(Math.floor(m / 60)) + ':' + App.pad(m % 60); };
@@ -79,6 +79,10 @@
   /** L'évènement a-t-il lieu ce jour-là ? Renvoie la date de début de l'occurrence, ou null. */
   function occurrenceOn(ev, day) {
     const d = midnight(day); const span = spanDays(ev);
+    if (!ev.repeat || ev.repeat === 'none') { // sans répétition : comparer directement les dates
+      const k = dn(d) - dn(App.parseKey(ev.date));
+      return k >= 0 && k <= span && !(ev.exceptions || []).includes(ev.date) ? App.parseKey(ev.date) : null;
+    }
     for (let k = 0; k <= span; k++) { const s = addDays(d, -k); if (startsOn(ev, s)) return s; }
     return null;
   }
@@ -131,22 +135,41 @@
   const timeLabel = (ev) => ev.allDay ? (ev.endDate ? 'Jusqu\'au ' + App.parseKey(ev.endDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : 'Journée') : ev.start + (ev.end ? ' – ' + ev.end : '');
   const saveEvent = (upd) => S.update('events', [], (list) => list.filter((x) => x.id !== upd.id).concat(upd));
   const removeEvent = (id) => S.update('events', [], (l) => l.filter((x) => x.id !== id));
+  const patchEvent = (id, fn) => S.update('events', [], (l) => l.map((x) => x.id === id ? Object.assign({}, x, fn(x)) : x));
+  const skipDay = (id, day) => patchEvent(id, (x) => ({ exceptions: (x.exceptions || []).concat(day) }));
+  const endBefore = (id, day) => patchEvent(id, () => ({ until: App.dateKey(addDays(App.parseKey(day), -1)) }));
+  /** Retire d'une copie tout ce qui concerne la répétition. */
+  const asSingle = (o) => { ['exceptions', 'until', 'interval', 'days', 'nth'].forEach((k) => delete o[k]); return o; };
+  const overnight = (ev) => {
+    if (ev.end && toMin(ev.end) < toMin(ev.start)) { ev.end = '23:59'; App.toast('Fin après minuit : heure de fin enregistrée à 23:59', 4000); }
+    return ev;
+  };
 
   /* ================= Saisie rapide en français ================= */
-  function parseQuick(text) {
+  function parseQuick(text, opts) {
     let t = ' ' + text.trim() + ' ';
     const lower = () => t.toLowerCase();
     const today = midnight(new Date());
     let date = null, start = null, end = null;
     const cut = (re) => { t = t.replace(re, ' '); };
     // Plages horaires : 14h-16h, 14h à 16h30, de 9:00 à 10:15
-    const H = '(\\d{1,2})(?:\\s*[h:]\\s*(\\d{2})?)';
-    let m = lower().match(new RegExp('\\s(?:de\\s+)?' + H + '\\s*(?:-|à|a|–)\\s*' + H + '(?=\\s)'));
-    if (m) { start = App.pad(+m[1]) + ':' + (m[2] || '00'); end = App.pad(+m[3]) + ':' + (m[4] || '00'); cut(new RegExp('\\s(?:de\\s+)?' + H + '\\s*(?:-|à|a|–)\\s*' + H + '(?=\\s)', 'i')); }
-    else if ((m = lower().match(/\s(?:à\s+|a\s+|vers\s+)?(\d{1,2})\s*h\s*(\d{2})?(?=\s)/)) || (m = lower().match(/\s(?:à\s+|a\s+)?(\d{1,2}):(\d{2})(?=\s)/))) {
+    const HH = '([01]?\\d|2[0-3])', MM = '([0-5]\\d)';
+    const H = HH + '(?:\\s*[h:]\\s*' + MM + '?)';
+    const range = '\\s(?:de\\s+)?' + H + '\\s*(?:-|à|a|–)\\s*' + H + '(?=\\s)';
+    let m = lower().match(new RegExp(range));
+    if (m) { start = App.pad(+m[1]) + ':' + (m[2] || '00'); end = App.pad(+m[3]) + ':' + (m[4] || '00'); cut(new RegExp(range, 'i')); }
+    else if ((m = lower().match(new RegExp('\\s(?:à\\s+|a\\s+|vers\\s+)?' + HH + '\\s*h\\s*' + MM + '?(?=\\s)'))) || (m = lower().match(new RegExp('\\s(?:à\\s+|a\\s+)?' + HH + ':' + MM + '(?=\\s)')))) {
       start = App.pad(+m[1]) + ':' + (m[2] || '00'); cut(new RegExp(m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
     }
     // Dates
+    // Date qui existe vraiment (pas de 31 avril) : dans l'année donnée, sinon la prochaine fois
+    const dayIn = (day, month, year) => {
+      for (let i = 0; i < (year ? 1 : 9); i++) {
+        const d = new Date((year || today.getFullYear()) + i, month, day);
+        if (d.getMonth() === month && d.getDate() === day && (year || d >= today)) return d;
+      }
+      return null;
+    };
     const rel = [[/\saujourd'?hui\s|\sauj\s/, 0], [/\saprès-demain\s|\sapres-demain\s|\saprès demain\s/, 2], [/\sdemain\s/, 1]];
     for (const [re, n] of rel) if (re.test(lower())) { date = addDays(today, n); cut(new RegExp(re.source, 'i')); break; }
     if (!date) {
@@ -154,37 +177,58 @@
       if (wd >= 0) { let n = (wd - today.getDay() + 7) % 7; if (n === 0) n = 7; date = addDays(today, n); cut(new RegExp('\\s(?:ce\\s+|le\\s+|prochain\\s+)?' + DOW_LONG[wd] + '(?:\\s+prochain)?\\s', 'i')); }
     }
     if (!date && (m = lower().match(/\s(?:le\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s/))) {
-      let y = m[3] ? +m[3] : today.getFullYear(); if (y < 100) y += 2000;
-      date = new Date(y, +m[2] - 1, +m[1]); if (!m[3] && date < today) date.setFullYear(y + 1); cut(new RegExp(m[0].replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'), 'i'));
+      let y = m[3] ? +m[3] : 0; if (m[3] && y < 100) y += 2000;
+      date = dayIn(+m[1], +m[2] - 1, y); if (date) cut(new RegExp(m[0].replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'), 'i'));
     }
     if (!date && (m = lower().match(new RegExp('\\s(?:le\\s+)?(\\d{1,2})(?:er)?\\s+(' + MONTHS.join('|') + ')(?:\\s+(\\d{4}))?\\s')))) {
-      const y = m[3] ? +m[3] : today.getFullYear(); date = new Date(y, MONTHS.indexOf(m[2]), +m[1]); if (!m[3] && date < today) date.setFullYear(y + 1);
-      cut(new RegExp(m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
+      date = dayIn(+m[1], MONTHS.indexOf(m[2]), m[3] ? +m[3] : 0);
+      if (date) cut(new RegExp(m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
     }
-    if (!date && (m = lower().match(/\sle\s+(\d{1,2})(?:er)?\s/))) {
-      date = new Date(today.getFullYear(), today.getMonth(), +m[1]); if (date < today) date = new Date(today.getFullYear(), today.getMonth() + 1, +m[1]); cut(new RegExp(m[0], 'i'));
+    if (!date && (m = lower().match(new RegExp('\\sle\\s+(\\d{1,2})(?:er)?\\s(?!(?:' + MONTHS.join('|') + ')\\s)')))) {
+      // « le 31 » : le prochain mois qui a ce jour
+      for (let i = 0; i < 3 && !date; i++) {
+        const d = new Date(today.getFullYear(), today.getMonth() + i, +m[1]);
+        if (d.getDate() === +m[1] && d >= today) date = d;
+      }
+      if (date) cut(new RegExp(m[0], 'i'));
     }
     // Catégorie : #sport
+    // (dateOnly : les Tâches gardent leurs #listes et @noms dans le titre)
+    const dateOnly = opts && opts.dateOnly;
     let cat = null;
-    if ((m = t.match(/\s#(\S+)/))) { const q = App.normalize(m[1]); const c = cats().find((x) => App.normalize(x.name).startsWith(q) || x.id === q); if (c) { cat = c.id; cut(/\s#\S+/); } }
+    if (!dateOnly && (m = t.match(/\s#(\S+)/))) { const q = App.normalize(m[1]); const c = cats().find((x) => App.normalize(x.name).startsWith(q) || x.id === q); if (c) { cat = c.id; cut(/\s#\S+/); } }
     // Lieu : @ Café de Flore
     let loc = '';
-    if ((m = t.match(/\s@\s*([^#]+?)\s*$/))) { loc = m[1].trim(); cut(/\s@\s*[^#]+?\s*$/); }
-    const title = t.replace(/\s+/g, ' ').trim().replace(/^(le|la|à|a|de)\s+/i, '').replace(/\s+(le|à|a|de)$/i, '');
+    if (!dateOnly && (m = t.match(/\s@\s*([^#]+?)\s*$/))) { loc = m[1].trim(); cut(/\s@\s*[^#]+?\s*$/); }
+    const title = t.replace(/\s+/g, ' ').trim().replace(/^(le|la|à|a|de)\s+/, '').replace(/\s+(le|à|a|de)$/i, '');
     return { title, date: date ? App.dateKey(date) : null, start, end, allDay: !start && !!date, cat, loc };
+  }
+
+  /** Évènement créé par l'ajout rapide. */
+  function quickEvent(r) {
+    const p = prefs();
+    return overnight({ id: App.uid(), title: r.title, date: r.date || App.dateKey(), start: r.start || '09:00', end: r.end || (r.start ? fromMin(toMin(r.start) + p.defaultDuration) : ''), allDay: !r.start, cat: r.cat || (p.defaultCat && cats().some((c) => c.id === p.defaultCat) ? p.defaultCat : cats()[0].id), repeat: 'none', notes: '', loc: r.loc, remind: p.defaultRemind || 0 });
   }
 
   /* ================= Éditeur d'évènement ================= */
   function editEvent(existing, presetDate, presetStart, onDone, presets) {
     const p = prefs();
-    const occDate = presetDate || (existing && existing.date);
     const isSeries = existing && existing.repeat && existing.repeat !== 'none';
+    let occDate = presetDate || (existing && existing.date);
+    // clic sur le 2e jour d'une occurrence de plusieurs jours : remonter à son début
+    if (isSeries) { const o = occurrenceOn(existing, App.parseKey(occDate)); if (o) occDate = App.dateKey(o); }
     const ev = existing ? Object.assign({}, existing) : Object.assign({ id: App.uid(), title: '', date: presetDate || App.dateKey(), start: presetStart || '09:00', end: '', allDay: false, cat: (p.defaultCat && cats().some((c) => c.id === p.defaultCat)) ? p.defaultCat : cats()[0].id, repeat: 'none', notes: '', loc: '', remind: p.defaultRemind || 0 }, presets || {});
     if (!existing && !ev.end && !ev.allDay) ev.end = fromMin(toMin(ev.start) + p.defaultDuration);
     // Pour une occurrence d'une série, on affiche la date de cette occurrence
     const shownDate = isSeries ? occDate : ev.date;
     const shownEndDate = ev.endDate ? App.dateKey(addDays(App.parseKey(shownDate), spanDays(ev))) : '';
     const startD = App.parseKey(shownDate);
+    const nthOptions = (d, on) => {
+      const n = nthOfMonth(d);
+      return `<option value="0">Le ${d.getDate()} du mois</option><option value="${n > 4 ? 5 : n}" ${on ? 'selected' : ''}>Le ${NTH[Math.min(5, n) - 1]} ${DOW_LONG[d.getDay()]} du mois</option>${isLastOfMonth(d) && n < 5 ? `<option value="5" ${on === 5 ? 'selected' : ''}>Le dernier ${DOW_LONG[d.getDay()]} du mois</option>` : ''}`;
+    };
+    // un rappel importé (ex. 45 min) doit rester dans la liste, sinon il serait perdu
+    const reminds = REMIND.some(([v]) => v === (ev.remind || 0)) ? REMIND : REMIND.concat([[ev.remind, ev.remind + ' min avant']]);
     const html = `
       <div class="fields">
         <label class="field full"><span>Titre</span><input type="text" id="ev-title" value="${App.esc(ev.title)}" placeholder="Ex. Cours de russe" autofocus></label>
@@ -197,9 +241,9 @@
         <label class="field"><span>Répéter</span><select id="ev-repeat">${Object.entries(REPEAT).map(([k, v]) => `<option value="${k}" ${k === (ev.repeat || 'none') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label class="field ev-rep ev-iv"><span>Intervalle</span><div class="row"><span class="small">Tous les</span><input type="number" id="ev-interval" min="1" max="99" value="${ev.interval || 1}" style="width:70px"><span class="small" id="ev-unit"></span></div></label>
         <div class="field full ev-rep ev-days"><span class="small muted" style="font-weight:600">Jours</span><div class="row wrap" id="ev-days" style="margin-top:6px">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="chip day-chip ${(ev.days && ev.days.length ? ev.days : [startD.getDay()]).includes(d) ? 'on' : ''}" data-day="${d}">${DOW[d]}</button>`).join('')}</div></div>
-        <label class="field full ev-rep ev-nth"><span>Chaque mois</span><select id="ev-nth"><option value="0">Le ${startD.getDate()} du mois</option><option value="${nthOfMonth(startD) > 4 ? 5 : nthOfMonth(startD)}" ${ev.nth ? 'selected' : ''}>Le ${NTH[Math.min(5, nthOfMonth(startD)) - 1]} ${DOW_LONG[startD.getDay()]} du mois</option>${isLastOfMonth(startD) && nthOfMonth(startD) < 5 ? `<option value="5" ${ev.nth === 5 ? 'selected' : ''}>Le dernier ${DOW_LONG[startD.getDay()]} du mois</option>` : ''}</select></label>
+        <label class="field full ev-rep ev-nth"><span>Chaque mois</span><select id="ev-nth">${nthOptions(startD, ev.nth)}</select></label>
         <label class="field ev-rep"><span>Fin de la répétition</span><input type="date" id="ev-until" value="${ev.until || ''}"></label>
-        <label class="field"><span>Rappel</span><select id="ev-remind">${REMIND.map(([v, l]) => `<option value="${v}" ${v === (ev.remind || 0) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field"><span>Rappel</span><select id="ev-remind">${reminds.map(([v, l]) => `<option value="${v}" ${v === (ev.remind || 0) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="field full"><span class="small muted" style="font-weight:600">Catégorie</span>
           <div class="row wrap" id="ev-cats" style="margin-top:6px">${cats().map((c) => `<button type="button" class="chip" data-cat="${c.id}" style="${c.id === ev.cat ? 'outline:2px solid ' + c.color : ''}"><span class="dot" style="background:${c.color}"></span>${App.esc(c.name)}</button>`).join('')}</div></div>
         <label class="field full"><span>Notes</span><textarea id="ev-notes" rows="2">${App.esc(ev.notes || '')}</textarea></label>
@@ -223,14 +267,26 @@
       $('#ev-unit').textContent = UNIT[rep] || '';
     };
     sync(); $('#ev-allday').onchange = sync; $('#ev-repeat').onchange = sync;
+    let picked = startD;
+    $('#ev-date').onchange = () => {
+      if (!$('#ev-date').value) return;
+      const d = App.parseKey($('#ev-date').value);
+      $('#ev-nth').innerHTML = nthOptions(d, +$('#ev-nth').value);
+      // hors série, le jour coché suit la date choisie
+      if (!isSeries && days.length === 1 && days[0] === picked.getDay()) {
+        days = [d.getDay()]; m.el.querySelectorAll('[data-day]').forEach((x) => x.classList.toggle('on', days.includes(+x.dataset.day)));
+      }
+      picked = d;
+    };
     $('#ev-days').onclick = (e) => { const b = e.target.closest('[data-day]'); if (!b) return; const d = +b.dataset.day; days = days.includes(d) ? days.filter((x) => x !== d) : days.concat(d); if (!days.length) days = [d]; m.el.querySelectorAll('[data-day]').forEach((x) => x.classList.toggle('on', days.includes(+x.dataset.day))); };
     $('#ev-cats').onclick = (e) => {
       const b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat;
       m.el.querySelectorAll('[data-cat]').forEach((x) => x.style.outline = x.dataset.cat === cat ? '2px solid ' + catOf(cat).color : '');
     };
     $('#ev-start').onchange = () => { // garde la durée quand on déplace le début
-      const dur = toMin(ev.end || '') - toMin(ev.start || ''); if (dur > 0) $('#ev-end').value = fromMin(toMin($('#ev-start').value) + dur);
-      ev.start = $('#ev-start').value; ev.end = $('#ev-end').value;
+      const s = $('#ev-start').value, e = $('#ev-end').value;
+      const dur = toMin(e) - toMin(ev.start); if (s && e && dur > 0) $('#ev-end').value = fromMin(toMin(s) + dur);
+      ev.start = s;
     };
     setTimeout(() => $('#ev-title').focus(), 50);
     const collect = () => {
@@ -250,59 +306,75 @@
         const nth = +$('#ev-nth').value; if (rep === 'monthly' && nth) upd.nth = nth; else delete upd.nth;
         upd.until = $('#ev-until').value || undefined;
       }
-      if (upd.end && toMin(upd.end) <= toMin(upd.start)) upd.end = '';
+      if (upd.end && toMin(upd.end) === toMin(upd.start)) upd.end = '';
       Object.keys(upd).forEach((k) => upd[k] === undefined && delete upd[k]);
-      return upd;
+      return overnight(upd);
     };
     const done = () => { m.close(); onDone && onDone(); };
     $('#ev-save').onclick = () => {
       const upd = collect(); if (!upd) return;
       if (!isSeries) { saveEvent(upd); return done(); }
       // Série : demander la portée de la modification
-      const changedRule = ['repeat', 'interval', 'nth', 'until'].some((k) => String(upd[k] || '') !== String(existing[k] || '')) || String(upd.days || '') !== String(existing.days || '');
+      const norm = (a) => (a || []).slice().sort().join();
+      const origDays = existing.days && existing.days.length ? existing.days : [startD.getDay()];
+      const sameDays = upd.repeat !== 'weekly' || norm(upd.days) === norm(origDays);
+      const changedRule = ['repeat', 'interval', 'until'].some((k) => String(upd[k] || '') !== String(existing[k] || '')) || !!upd.nth !== !!existing.nth || !sameDays;
       scopeAsk('Modifier l\'évènement récurrent', !changedRule, (scope) => {
         if (scope === 'one') {
-          S.update('events', [], (l) => l.map((x) => x.id === existing.id ? Object.assign({}, x, { exceptions: (x.exceptions || []).concat(occDate) }) : x));
-          const single = Object.assign({}, upd, { id: App.uid(), repeat: 'none' }); delete single.exceptions; delete single.until; delete single.interval; delete single.days; delete single.nth;
-          saveEvent(single);
-        } else if (scope === 'following' && occDate > existing.date) {
-          S.update('events', [], (l) => l.map((x) => x.id === existing.id ? Object.assign({}, x, { until: App.dateKey(addDays(App.parseKey(occDate), -1)) }) : x));
-          saveEvent(Object.assign({}, upd, { id: App.uid(), exceptions: (existing.exceptions || []).filter((d) => d > occDate) }));
+          skipDay(existing.id, occDate);
+          saveEvent(asSingle(Object.assign({}, upd, { id: App.uid(), repeat: 'none' })));
+          return done();
+        }
+        // Date affichée changée : la série est décalée d'autant de jours
+        const shift = dn(App.parseKey(upd.date)) - dn(App.parseKey(occDate));
+        const moved = (k) => App.dateKey(addDays(App.parseKey(k), shift));
+        if (shift && upd.repeat === 'weekly' && sameDays && upd.days.length === 1) upd.days = [(upd.days[0] + shift % 7 + 7) % 7];
+        if (scope === 'following' && occDate > existing.date) {
+          endBefore(existing.id, occDate);
+          saveEvent(Object.assign({}, upd, { id: App.uid(), exceptions: (existing.exceptions || []).filter((d) => d > occDate).map(moved) }));
         } else {
-          // Toute la série : on garde la date de début d'origine si l'utilisateur n'a pas changé la date affichée
-          if (upd.date === occDate) upd.date = existing.date;
-          if (upd.endDate && upd.date === existing.date) upd.endDate = App.dateKey(addDays(App.parseKey(existing.date), dn(App.parseKey($('#ev-enddate').value)) - dn(App.parseKey(occDate))));
+          // Toute la série : les occurrences passées restent
+          const span = spanDays(upd);
+          if (upd.repeat === 'none') { if (!shift) upd.date = existing.date; delete upd.exceptions; }
+          else {
+            upd.date = moved(existing.date);
+            if (upd.exceptions) upd.exceptions = upd.exceptions.map(moved);
+            if (upd.until && upd.until === existing.until) upd.until = moved(upd.until);
+          }
+          if (upd.endDate) upd.endDate = App.dateKey(addDays(App.parseKey(upd.date), span));
           saveEvent(upd);
         }
         done();
       });
     };
     if (existing) {
-      $('#ev-dup').onclick = () => { const upd = collect(); if (!upd) return; const copy = Object.assign({}, upd, { id: App.uid(), title: upd.title + ' (copie)' }); delete copy.exceptions; saveEvent(copy); App.toast('Évènement dupliqué'); done(); };
+      $('#ev-dup').onclick = () => { const upd = collect(); if (!upd) return; $('#ev-dup').disabled = true; const copy = Object.assign({}, upd, { id: App.uid(), title: upd.title + ' (copie)' }); delete copy.exceptions; saveEvent(copy); App.toast('Évènement dupliqué'); done(); };
       $('#ev-del').onclick = () => {
         if (!isSeries) { if (confirm('Supprimer « ' + existing.title + ' » ?')) { removeEvent(existing.id); done(); } return; }
         scopeAsk('Supprimer l\'évènement récurrent', true, (scope) => {
-          if (scope === 'one') S.update('events', [], (l) => l.map((x) => x.id === existing.id ? Object.assign({}, x, { exceptions: (x.exceptions || []).concat(occDate) }) : x));
-          else if (scope === 'following' && occDate > existing.date) S.update('events', [], (l) => l.map((x) => x.id === existing.id ? Object.assign({}, x, { until: App.dateKey(addDays(App.parseKey(occDate), -1)) }) : x));
+          if (scope === 'one') skipDay(existing.id, occDate);
+          else if (scope === 'following' && occDate > existing.date) endBefore(existing.id, occDate);
           else removeEvent(existing.id);
           done();
         });
       };
     }
   }
-  function scopeAsk(title, allowOne, cb) {
+  function scopeAsk(title, allowOne, cb, onCancel) {
+    let chosen = false;
     const m = App.modal(title, `<p class="muted" style="margin-top:0">Cet évènement fait partie d'une série.</p><div class="stack">
       ${allowOne ? `<button class="btn" data-s="one">Cette occurrence seulement</button>` : ''}
       <button class="btn" data-s="following">Cette occurrence et les suivantes</button>
-      <button class="btn primary" data-s="all">Toute la série</button></div>`);
-    m.el.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { m.close(); cb(b.dataset.s); });
+      <button class="btn primary" data-s="all">Toute la série</button></div>`, { onClose: () => { if (!chosen && onCancel) onCancel(); } });
+    m.el.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { if (chosen) return; chosen = true; m.close(); cb(b.dataset.s); });
   }
 
   /* ================= Personnalisation ================= */
   function customize(onDone) {
     const p = prefs();
     const hours = Array.from({ length: 25 }, (_, i) => i);
-    const catRows = () => cats().map((c, i) => `<div class="cat-row"><input type="color" value="${c.color}" data-ci="${i}"><input type="text" value="${App.esc(c.name)}" data-cn="${i}"><button class="icon-btn" data-cd="${i}" aria-label="Supprimer">${App.icon('trash', 16)}</button></div>`).join('');
+    let list = cats().map((c) => Object.assign({}, c)); // brouillon : rien n'est écrit avant « Enregistrer »
+    const catRows = () => list.map((c, i) => `<div class="cat-row"><input type="color" value="${c.color}" data-ci="${i}"><input type="text" value="${App.esc(c.name)}" data-cn="${i}"><button class="icon-btn" data-cd="${i}" aria-label="Supprimer">${App.icon('trash', 16)}</button></div>`).join('');
     const notif = 'Notification' in window ? Notification.permission : 'unsupported';
     const m = App.modal('Personnaliser le calendrier', `
       <h3 style="margin-top:0">Affichage</h3>
@@ -327,13 +399,12 @@
       <button class="btn sm" id="p-addcat" style="margin-top:8px">${App.icon('plus', 14)}Ajouter une catégorie</button>
       <div class="row" style="margin-top:18px"><span class="spacer"></span><button class="btn primary" id="p-save">Enregistrer</button></div>`);
     const $ = (s) => m.el.querySelector(s);
-    let list = cats().map((c) => Object.assign({}, c));
     const bind = () => {
       m.el.querySelectorAll('[data-ci]').forEach((x) => x.oninput = () => list[x.dataset.ci].color = x.value);
       m.el.querySelectorAll('[data-cn]').forEach((x) => x.oninput = () => list[x.dataset.cn].name = x.value);
       m.el.querySelectorAll('[data-cd]').forEach((x) => x.onclick = () => { if (list.length > 1) { list.splice(+x.dataset.cd, 1); redraw(); } });
     };
-    const redraw = () => { S.set('categories', list); $('#p-cats').innerHTML = catRows(); list = cats().map((c) => Object.assign({}, c)); bind(); };
+    const redraw = () => { $('#p-cats').innerHTML = catRows(); bind(); };
     bind();
     $('#p-addcat').onclick = () => { list.push({ id: App.uid(), name: 'Nouvelle', color: App.ACCENTS[list.length % App.ACCENTS.length] }); redraw(); };
     const nb = $('#p-notif'); if (nb) nb.onclick = () => Notification.requestPermission().then((r) => { nb.replaceWith(document.createTextNode(r === 'granted' ? 'Autorisées ✓' : 'Refusées')); });
@@ -341,7 +412,7 @@
       let ds = +$('#p-ds').value, de = +$('#p-de').value; if (de <= ds) de = Math.min(24, ds + 1);
       savePrefs({ dayStart: ds, dayEnd: de, weekStart: +$('#p-ws').value, hourHeight: +$('#p-hh').value, showWeekNumbers: $('#p-wn').checked, holidays: $('#p-hol').checked,
         defaultDuration: +$('#p-dur').value, defaultCat: $('#p-dc').value, defaultRemind: +$('#p-rm').value });
-      S.set('categories', list.filter((c) => c.name.trim()));
+      const kept = list.filter((c) => c.name.trim()); if (kept.length) S.set('categories', kept);
       m.close(); onDone && onDone();
     };
   }
@@ -362,7 +433,7 @@
         if (e.interval > 1) r += ';INTERVAL=' + e.interval;
         if (e.repeat === 'weekly' && e.days && e.days.length) r += ';BYDAY=' + e.days.map((d) => RR_DAYS[d]).join(',');
         if (e.repeat === 'monthly' && e.nth) r += ';BYDAY=' + (e.nth === 5 ? -1 : e.nth) + RR_DAYS[start.getDay()];
-        if (e.until) r += ';UNTIL=' + fmt(e.until);
+        if (e.until) r += ';UNTIL=' + fmt(e.until) + (e.allDay ? '' : 'T235959');
         lines.push('RRULE:' + r);
       }
       (e.exceptions || []).forEach((x) => lines.push(e.allDay ? 'EXDATE;VALUE=DATE:' + fmt(x) : 'EXDATE:' + fmt(x, e.start)));
@@ -400,7 +471,8 @@
       else if (name === 'DESCRIPTION') cur.notes = unesc(val).slice(0, 2000);
       else if (name === 'UID') cur.uid = val;
       else if (name === 'DTSTART') { const d = parseDT(val); if (d) { cur.date = d.date; cur.allDay = !d.time; cur.start = d.time || '09:00'; } }
-      else if (name === 'DTEND') { const d = parseDT(val); if (d) { if (d.time) cur.end = d.time; else cur._endExcl = d.date; } }
+      else if (name === 'DTEND') { const d = parseDT(val); if (d) { if (d.time) { cur.end = d.time; cur._endDate = d.date; } else cur._endExcl = d.date; } }
+      else if (name === 'RECURRENCE-ID') { const d = parseDT(val); if (d) cur.recur = d.date; }
       else if (name === 'EXDATE') val.split(',').forEach((x) => { const d = parseDT(x); if (d) cur.exceptions.push(d.date); });
       else if (name === 'RRULE') {
         const r = {}; val.split(';').forEach((kv) => { const [k, v] = kv.split('='); r[k] = v; });
@@ -415,13 +487,25 @@
         if (r.COUNT && !cur.until) cur._count = +r.COUNT;
       }
     });
+    // Une occurrence modifiée (RECURRENCE-ID) remplace celle de la série
+    out.forEach((e) => { if (e.recur) { const serie = out.find((x) => x.uid === e.uid && !x.recur); if (serie) serie.exceptions.push(e.recur); } });
+    const used = new Set();
     return out.map((e) => {
       if (e.allDay && e._endExcl) { const last = App.dateKey(addDays(App.parseKey(e._endExcl), -1)); if (last > e.date) e.endDate = last; }
-      if (e._count && e.repeat) { // approximation de COUNT par une date de fin
-        const unit = { daily: 1, weekly: 7, monthly: 30.5, yearly: 365 }[e.repeat] || 1;
-        e.until = App.dateKey(addDays(App.parseKey(e.date), Math.ceil((e._count - 1) * unit * (e.interval || 1) / ((e.days && e.days.length) || 1))));
+      if (e._count && e.repeat) { // COUNT → date de la dernière occurrence
+        const rule = Object.assign({}, e, { exceptions: [] });
+        delete rule.until;
+        let d = App.parseKey(e.date);
+        for (let i = 0, n = 0; i < 40000 && n < e._count; i++, d = addDays(d, 1)) if (startsOn(rule, d)) { n++; e.until = App.dateKey(d); }
       }
-      const ev = { id: 'ics-' + (e.uid ? e.uid.replace(/[^\w-]/g, '').slice(0, 40) : App.uid()), title: e.title, date: e.date, start: e.start || '09:00', end: e.end || '', allDay: !!e.allDay, cat: cats()[0].id, repeat: e.repeat || 'none', notes: e.notes || '', loc: e.loc || '' };
+      if (!e.allDay && e._endDate > e.date) e.end = '23:59';
+      const clean = e.uid ? e.uid.replace(/@ecosysteme$/, '').replace(/[^\w-]/g, '') : App.uid();
+      const own = e.uid && /@ecosysteme$/.test(e.uid); // réimport de notre propre export : même identifiant
+      const suffix = e.recur ? '-' + e.recur : '';
+      let id = own ? clean + suffix : 'ics-' + clean.slice(0, 40) + suffix;
+      if (used.has(id)) id = 'ics-' + clean + suffix;
+      used.add(id);
+      const ev = { id, title: e.title, date: e.date, start: e.start || '09:00', end: e.end || '', allDay: !!e.allDay, cat: cats()[0].id, repeat: e.repeat || 'none', notes: e.notes || '', loc: e.loc || '' };
       ['endDate', 'interval', 'days', 'nth', 'until', 'remind'].forEach((k) => { if (e[k] != null) ev[k] = e[k]; });
       if (e.exceptions.length) ev.exceptions = e.exceptions;
       return ev;
@@ -531,8 +615,7 @@
     q.onkeydown = (e) => {
       if (e.key !== 'Enter' || !q.value.trim()) return;
       const r = parseQuick(q.value); if (!r.title) return App.toast('Ajoutez un titre');
-      const pr = prefs();
-      const ev = { id: App.uid(), title: r.title, date: r.date || App.dateKey(), start: r.start || '09:00', end: r.end || (r.start ? fromMin(toMin(r.start) + pr.defaultDuration) : ''), allDay: !r.start, cat: r.cat || (pr.defaultCat && cats().some((c) => c.id === pr.defaultCat) ? pr.defaultCat : cats()[0].id), repeat: 'none', notes: '', loc: r.loc, remind: pr.defaultRemind || 0 };
+      const ev = quickEvent(r);
       if (e.shiftKey) { editEvent(null, ev.date, ev.start, rerender, ev); return; }
       saveEvent(ev); App.toast('« ' + ev.title + ' » ajouté le ' + App.parseKey(ev.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
       cursor = App.parseKey(ev.date); rerender(); setTimeout(() => el.querySelector('#c-quick').focus(), 30);
@@ -563,10 +646,8 @@
       const c = catOf(o.ev.cat).color;
       return `<div class="agenda-item" data-i="${i}" style="--c:${c}"><div class="agenda-bar"></div><div><div class="agenda-time">${dayLabel(o.day)} · ${timeLabel(o.ev)}</div><div style="font-weight:600">${App.esc(o.ev.title)}</div>${o.ev.loc ? `<div class="small muted">${App.esc(o.ev.loc)}</div>` : ''}</div></div>`;
     }).join('') + tasks.map((o, i) => `<div class="agenda-item" data-t="${i}" style="--c:${o.t.color || 'var(--muted)'}"><div class="agenda-bar" style="border-radius:3px;opacity:.6"></div><div><div class="agenda-time">${dayLabel(o.day)} · ${App.esc(o.t.kind || 'tâche')}</div><div style="font-weight:500">${App.esc(o.t.title)}</div></div></div>`).join('');
-    if (rerender) {
-      box.querySelectorAll('[data-i]').forEach((it) => it.onclick = () => { const o = list[+it.dataset.i]; editEvent(events().find((x) => x.id === o.ev.id), App.dateKey(o.day), null, rerender); });
-      box.querySelectorAll('[data-t]').forEach((it) => it.onclick = () => { const o = tasks[+it.dataset.t]; if (o.t.onOpen) o.t.onOpen(); });
-    }
+    box.querySelectorAll('[data-i]').forEach((it) => it.onclick = () => { const o = list[+it.dataset.i]; editEvent(events().find((x) => x.id === o.ev.id), App.dateKey(o.day), null, rerender); });
+    box.querySelectorAll('[data-t]').forEach((it) => it.onclick = () => { const o = tasks[+it.dataset.t]; if (o.t.onOpen) o.t.onOpen(); });
   }
 
   function renderMonth(box, rerender) {
@@ -602,10 +683,11 @@
     });
   }
 
-  /** Vue liste : 90 prochains jours, ou résultats de recherche sur tous les évènements */
+  /** Vue liste : 30 prochains jours (puis plus loin à la demande), ou résultats de recherche sur tous les évènements */
   function renderList(box, rerender) {
     box.innerHTML = `<div class="card cal-list"><div class="row" style="margin-bottom:12px"><input type="search" id="cl-q" placeholder="Rechercher un évènement, un lieu, une note…" value="${App.esc(query)}"></div><div id="cl-body"></div></div>`;
     const body = box.querySelector('#cl-body');
+    let span = 30; // jours affichés
     const draw = () => {
       const q = App.normalize(query);
       let html = '';
@@ -614,7 +696,7 @@
         html = found.length ? found.sort((a, b) => a.date < b.date ? 1 : -1).map((e) => `<div class="agenda-item" data-ev="${e.id}" style="--c:${catOf(e.cat).color}"><div class="agenda-bar"></div><div><div class="agenda-time">${App.parseKey(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })} · ${timeLabel(e)}${e.repeat && e.repeat !== 'none' ? ' · ' + App.esc(describeRepeat(e)) : ''}</div><div style="font-weight:600">${App.esc(e.title)}</div>${e.loc ? `<div class="small muted">${App.esc(e.loc)}</div>` : ''}</div></div>`).join('') : '<div class="empty">Aucun résultat</div>';
       } else {
         const today = new Date();
-        for (let i = 0; i < 90; i++) {
+        for (let i = 0; i < span; i++) {
           const d = addDays(today, i); const evs = eventsOn(d); const hol = holidayOn(d); const src = sourceItemsOn(d);
           if (!evs.length && !hol && !src.length) continue;
           html += `<div class="cal-list-day ${i === 0 ? 'today' : ''}"><div class="cal-list-date"><b>${d.getDate()}</b><span>${DOW[d.getDay()]} ${d.toLocaleDateString('fr-FR', { month: 'short' })}</span></div><div style="flex:1">
@@ -623,9 +705,11 @@
             ${src.map((t, k) => `<div class="agenda-item" data-src="${k}" data-d="${App.dateKey(d)}" style="--c:${t.color || 'var(--muted)'}"><div class="agenda-bar" style="opacity:.6"></div><div><div class="agenda-time">${App.esc(t.kind || 'tâche')}</div><div class="${t.done ? 'faint' : ''}" style="${t.done ? 'text-decoration:line-through' : ''}">${App.esc(t.title)}</div></div></div>`).join('')}
           </div></div>`;
         }
-        if (!html) html = '<div class="empty">Rien de prévu dans les 90 prochains jours.</div>';
+        if (!html) html = `<div class="empty">Rien de prévu dans les ${span} prochains jours.</div>`;
+        if (span < 365) html += '<div style="text-align:center;margin-top:12px"><button class="btn sm" id="cl-more">Voir plus loin</button></div>';
       }
       body.innerHTML = html;
+      const more = body.querySelector('#cl-more'); if (more) more.onclick = () => { span += 60; draw(); };
       body.querySelectorAll('[data-ev]').forEach((it) => it.onclick = () => editEvent(events().find((x) => x.id === it.dataset.ev), it.dataset.d || null, null, rerender));
       body.querySelectorAll('[data-src]').forEach((it) => it.onclick = () => { const t = sourceItemsOn(App.parseKey(it.dataset.d))[+it.dataset.src]; if (t && t.onOpen) t.onOpen(); });
     };
@@ -707,9 +791,9 @@
           blk.style.top = (top0 + dMin / 60 * H) + 'px'; blk.style.transform = 'translateX(' + dDay * colW + 'px)';
           const s = toMin(ev.start) + dMin; blk.querySelector('span').textContent = fromMin(s) + (ev.end ? ' – ' + fromMin(toMin(ev.end) + dMin) : '');
         };
-        const cleanup = () => { document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', cleanup); blk.classList.remove('dragging'); };
+        const cleanup = () => { clearTimeout(timer); document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', cleanup); blk.classList.remove('dragging'); };
         const onUp = () => {
-          clearTimeout(timer); cleanup();
+          cleanup();
           if (!moved) { editEvent(ev, blk.dataset.d, null, rerender); return; }
           const isSeries = ev.repeat && ev.repeat !== 'none';
           const apply = (target) => {
@@ -726,16 +810,14 @@
           scopeAsk('Déplacer l\'évènement récurrent', true, (scope) => {
             if (scope === 'one') {
               const occ = blk.dataset.d;
-              S.update('events', [], (l) => l.map((x) => x.id === ev.id ? Object.assign({}, x, { exceptions: (x.exceptions || []).concat(occ) }) : x));
-              const single = apply(Object.assign({}, ev, { id: App.uid(), repeat: 'none', date: App.dateKey(addDays(App.parseKey(occ), resize ? 0 : dDay)) }));
-              ['exceptions', 'until', 'interval', 'days', 'nth'].forEach((k) => delete single[k]);
-              saveEvent(single);
+              skipDay(ev.id, occ);
+              saveEvent(asSingle(apply(Object.assign({}, ev, { id: App.uid(), repeat: 'none', date: App.dateKey(addDays(App.parseKey(occ), resize ? 0 : dDay)) }))));
             } else if (scope === 'following' && blk.dataset.d > ev.date) {
-              S.update('events', [], (l) => l.map((x) => x.id === ev.id ? Object.assign({}, x, { until: App.dateKey(addDays(App.parseKey(blk.dataset.d), -1)) }) : x));
+              endBefore(ev.id, blk.dataset.d);
               saveEvent(apply(Object.assign({}, ev, { id: App.uid(), date: blk.dataset.d })));
             } else saveEvent(apply(Object.assign({}, ev)));
             rerender();
-          });
+          }, rerender);
           if (!resize && dDay) App.toast('Pour une série, seul l\'horaire est déplacé (pas le jour)');
         };
         document.addEventListener('pointermove', onMove, { passive: false });
@@ -776,7 +858,7 @@
         mini += `<div style="padding:4px 0;border-radius:8px;${isT ? 'background:var(--accent);color:#fff;font-weight:700' : d.getMonth() !== today.getMonth() ? 'color:var(--faint)' : hol ? 'color:var(--accent);font-weight:600' : ''}" ${hol ? `title="${App.esc(hol)}"` : ''}>${d.getDate()}<div style="height:4px;display:flex;justify-content:center;gap:2px">${has.slice(0, 3).map((e) => `<i style="width:4px;height:4px;border-radius:50%;background:${isT ? '#fff' : catOf(e.cat).color}"></i>`).join('')}</div></div>`;
       }
       mini += '</div>';
-      el.innerHTML = `<div style="display:grid;grid-template-columns:minmax(200px,1fr) 1.3fr;gap:20px" class="cal-w">
+      el.innerHTML = `<div style="display:grid;grid-template-columns:minmax(min(200px,100%),1fr) 1.3fr;gap:20px" class="cal-w">
         <div><div style="font-weight:700;margin-bottom:6px;text-transform:capitalize">${today.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</div>${mini}</div>
         <div><div style="font-weight:700;margin-bottom:6px">Prochains évènements</div><div id="w-agenda"></div>
         <div class="cal-quick sm" style="margin-top:8px"><input type="text" id="w-quick" placeholder="Ajout rapide : « Dentiste jeudi 14h »" autocomplete="off"></div></div></div>`;
@@ -786,8 +868,7 @@
       q.onkeydown = (e) => {
         if (e.key !== 'Enter' || !q.value.trim()) return;
         const r = parseQuick(q.value); if (!r.title) return;
-        const pr = prefs();
-        saveEvent({ id: App.uid(), title: r.title, date: r.date || App.dateKey(), start: r.start || '09:00', end: r.end || (r.start ? fromMin(toMin(r.start) + pr.defaultDuration) : ''), allDay: !r.start, cat: r.cat || (pr.defaultCat && cats().some((c) => c.id === pr.defaultCat) ? pr.defaultCat : cats()[0].id), repeat: 'none', notes: '', loc: r.loc, remind: pr.defaultRemind || 0 });
+        saveEvent(quickEvent(r));
         App.toast('« ' + r.title + ' » ajouté'); App.route();
       };
     },
@@ -798,5 +879,5 @@
   });
 
   App.calendarSources = App.calendarSources || [];
-  App.calendar = { eventsOn, upcoming, editEvent, parseQuick, parseIcs, holidays, occursOn };
+  App.calendar = { parseQuick };
 })();

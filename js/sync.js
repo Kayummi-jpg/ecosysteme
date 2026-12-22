@@ -148,7 +148,7 @@
   /* ---------- Synchronisation ---------- */
   let running = null, again = false, dirty = false, timer = null;
   const listeners = [];
-  const notify = () => listeners.forEach((f) => { try { f(status()); } catch (e) { /* ignoré */ } });
+  const notify = () => listeners.slice().forEach((f) => { try { f(status()); } catch (e) { /* ignoré */ } });
   function status() { const c = cfg(); return { connected: connected(), repo: c.repo, last: c.last || 0, error: c.lastError || null, running: !!running, device: device() }; }
 
   function sync(opts) {
@@ -156,7 +156,6 @@
     if (!connected()) return Promise.resolve({ skipped: true });
     if (running) { again = true; return running; }
     running = (async () => {
-      notify();
       try {
         const res = await syncOnce(opts);
         setCfg({ last: Date.now(), lastError: null });
@@ -172,6 +171,7 @@
         if (again) { again = false; setTimeout(() => sync().catch(() => {}), 300); }
       }
     })();
+    notify(); // après l'affectation : status().running est vrai
     return running;
   }
 
@@ -252,9 +252,7 @@
   function afterRemoteChange(res) {
     App.applyTheme();
     App.renderNav();
-    const a = document.activeElement;
-    const typing = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
-    if (!typing && !document.querySelector('.modal-wrap')) App.route();
+    if (!App.busy()) App.route(); // jamais en plein exercice
     App.toast('Mis à jour depuis votre autre appareil');
   }
 

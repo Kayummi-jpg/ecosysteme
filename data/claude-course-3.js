@@ -33,7 +33,7 @@
           <li><code>stop_sequence</code> : une de vos séquences d'arrêt est apparue ;</li>
           <li><code>pause_turn</code> : une boucle d'outils côté serveur (recherche web…) a atteint sa limite ; renvoyez la réponse telle quelle pour continuer ;</li>
           <li><code>refusal</code> : Claude a décliné la demande ;</li>
-          <li><code>model_context_window_exceeded</code> : la fenêtre de contexte est pleine.</li></ul>
+          <li><code>model_context_window_exceeded</code> : la fenêtre de contexte est pleine ;</li><li><code>schema_enforcement_failed</code> : la réponse n'a pas pu respecter le schéma JSON demandé (modèles les plus récents).</li></ul>
           <pre><code>if response.stop_reason == "max_tokens":
     print("Réponse incomplète : augmenter max_tokens")
 elif response.stop_reason == "refusal":

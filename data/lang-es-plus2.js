@@ -150,7 +150,7 @@
         ["cumplimentar", "remplir (un formulaire)", "", "Cumplimente el formulario con letra clara.", "Remplissez le formulaire lisiblement."],
         ["vigente", "en vigueur", "", "La normativa vigente prohíbe fumar aquí.", "La réglementation en vigueur interdit de fumer ici."],
       ] },
-    { title: "Environnement et climat", level: "B2", tip: "<b>El medio ambiente</b> (l'environnement) s'écrit en deux mots. On dit <b>el cambio climático</b> et <b>la huella de carbono</b> (l'empreinte carbone).",
+    { title: "Environnement et climat", level: "B2", tip: "<b>El medio ambiente</b> (l'environnement) s'écrit souvent en deux mots (<b>medioambiente</b> est aussi admis). On dit <b>el cambio climático</b> et <b>la huella de carbono</b> (l'empreinte carbone).",
       items: [
         ["el cambio climático", "le changement climatique", "", "El cambio climático agrava las sequías.", "Le changement climatique aggrave les sécheresses."],
         ["la sequía", "la sécheresse", "", "La sequía ha arruinado la cosecha.", "La sécheresse a ruiné la récolte."],

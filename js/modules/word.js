@@ -12,10 +12,16 @@
   const WORD_OFFSET = 1036;
   const indexFor = (dayNum) => (((dayNum - WORD_OFFSET) % WORDS.length) + WORDS.length) % WORDS.length;
   const seenLog = () => S.get('seen', {});
+  /* Index mot → fiche (première occurrence), refait quand la suite de la liste arrive */
+  let byWord = new Map(), indexed = 0;
+  const findWord = (w) => {
+    for (; indexed < WORDS.length; indexed++) if (!byWord.has(WORDS[indexed].w)) byWord.set(WORDS[indexed].w, WORDS[indexed]);
+    return byWord.get(w);
+  };
   /** Mot d'un jour : si déjà affiché ce jour-là, on garde celui enregistré (historique figé). */
-  const wordFor = (dayNum) => {
-    const w = seenLog()[dayNum];
-    return (w && WORDS.find((x) => x.w === w)) || WORDS[indexFor(dayNum)];
+  const wordFor = (dayNum, seen) => {
+    const w = (seen || seenLog())[dayNum];
+    return (w && findWord(w)) || WORDS[indexFor(dayNum)];
   };
   const today = () => App.dayNumber();
   function recordToday() {
@@ -32,9 +38,9 @@
   /** Mots déjà « débloqués » (du premier jour d'utilisation à aujourd'hui), plus récent d'abord. */
   function history() {
     const start = ensureStart(), t = today();
-    const seen = new Set(); const out = [];
+    const seen = new Set(); const out = []; const logged = seenLog();
     for (let d = t; d >= start && out.length < WORDS.length; d--) {
-      const w = wordFor(d); if (seen.has(w.w)) continue; seen.add(w.w);
+      const w = wordFor(d, logged); if (seen.has(w.w)) continue; seen.add(w.w);
       out.push({ day: d, word: w });
     }
     return out;
@@ -84,7 +90,8 @@
   function render(el, params) {
     if (params[0]) tab = params[0];
     const hist = history();
-    const due = hist.filter((h) => { const c = cards()[h.word.w]; return !c || c.due <= Date.now(); }).length;
+    const cs = cards(), now = Date.now();
+    const due = hist.filter((h) => { const c = cs[h.word.w]; return !c || c.due <= now; }).length;
     el.innerHTML = `
       <div class="page-head"><div><h1>Mot du jour</h1><div class="sub">Un mot anglais rare chaque jour · ${hist.length} mot(s) appris · ${WORDS.length} mots au total (≈ ${Math.floor(WORDS.length / 365)} ans sans répétition)</div></div></div>
       <div class="tabs">${[['today', 'Aujourd\'hui'], ['history', 'Historique'], ['quiz', 'Quiz' + (due ? ' (' + due + ')' : '')]].map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -130,20 +137,24 @@
     body.innerHTML = `<div class="card">
       <div class="row" style="margin-bottom:10px"><input type="search" id="w-search" placeholder="Rechercher un mot ou une traduction…"></div>
       <table class="list"><thead><tr><th>Date</th><th>Mot</th><th>Traduction</th><th>Mémoire</th></tr></thead><tbody id="w-rows"></tbody></table></div>`;
-    const draw = (q) => {
-      q = App.normalize(q || '');
-      body.querySelector('#w-rows').innerHTML = hist.filter((h) => !q || App.normalize(h.word.w + ' ' + h.word.fr).includes(q)).map((h) => {
+    const PAGE = 100; let shown = PAGE, query = '';
+    const hay = hist.map((h) => App.normalize(h.word.w + ' ' + h.word.fr)); // calculé une seule fois
+    const draw = () => {
+      const q = App.normalize(query);
+      const list = q ? hist.filter((h, i) => hay[i].includes(q)) : hist;
+      body.querySelector('#w-rows').innerHTML = list.slice(0, shown).map((h) => {
         const c = cs[h.word.w]; const r = FSRS.currentR(c);
         const mem = r == null ? '<span class="faint small">pas encore testé</span>' : `<div class="progress" style="width:90px" title="${Math.round(r * 100)} % de chances de vous en souvenir"><i style="width:${Math.round(r * 100)}%;background:${r > .85 ? 'var(--ok)' : r > .6 ? 'var(--warn)' : 'var(--bad)'}"></i></div>`;
         return `<tr data-w="${App.esc(h.word.w)}" style="cursor:pointer"><td class="small muted">${dayToDate(h.day).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</td><td><b>${App.esc(h.word.w)}</b></td><td>${App.esc(h.word.fr)}</td><td>${mem}</td></tr>`;
-      }).join('') || '<tr><td colspan="4" class="empty">Aucun résultat</td></tr>';
+      }).join('') + (list.length > shown ? `<tr><td colspan="4"><button class="btn sm" id="w-more">Afficher plus (${list.length - shown} autres)</button></td></tr>` : '') || '<tr><td colspan="4" class="empty">Aucun résultat</td></tr>';
+      const more = body.querySelector('#w-more'); if (more) more.onclick = () => { shown += PAGE; draw(); };
       body.querySelectorAll('tr[data-w]').forEach((tr) => tr.onclick = () => {
-        const w = WORDS.find((x) => x.w === tr.dataset.w);
+        const w = findWord(tr.dataset.w);
         App.modal(w.w, wordHtml(w) + `<div class="row" style="margin-top:16px"><button class="btn" id="m-say">${App.icon('volume', 16)}Écouter</button><span class="spacer"></span>${App.reportBtn('Mot du jour', 'word:' + w.w, w.w + ' = ' + w.fr + ' · ' + w.ex + ' / ' + w.exfr)}</div>`).el.querySelector('#m-say').onclick = () => App.speak(w.w, 'en-GB');
       });
     };
     draw();
-    body.querySelector('#w-search').oninput = (e) => draw(e.target.value);
+    body.querySelector('#w-search').oninput = (e) => { query = e.target.value; shown = PAGE; draw(); };
   }
 
   /* ---------- Quiz ---------- */
@@ -160,13 +171,19 @@
       const types = strong ? ['type', 'type', 'blank', 'fr-en', 'syn'] : ['en-fr', 'fr-en', 'blank', 'type', 'syn'];
       let type = App.shuffle(types)[0];
       if (type === 'syn' && !extra(w).syn) type = 'fr-en';
-      const others = App.shuffle(WORDS.filter((x) => x.w !== w.w)).slice(0, 3);
+      // 3 distracteurs tirés au hasard, sans mot ni traduction en double (sinon deux bonnes réponses)
+      const others = [];
+      for (let n = 0; n < 200 && others.length < 3; n++) {
+        const x = WORDS[App.rand(0, WORDS.length - 1)];
+        if ([w].concat(others).every((y) => y.w !== x.w && y.fr !== x.fr)) others.push(x);
+      }
       if (type === 'type') return { w, type, prompt: 'Écrivez le mot anglais', term: App.esc(w.fr) + `<div class="small muted" style="margin-top:6px">${w.w[0]}${'·'.repeat(Math.max(0, w.w.length - 1))} (${w.w.length} lettres)</div>`, answer: w.w };
       if (type === 'syn') return { w, type, prompt: 'Quel mot a pour synonymes…', term: '<span style="font-size:22px">' + App.esc(extra(w).syn) + '</span>', answer: w.w, options: App.shuffle([w.w].concat(others.map((o) => o.w))) };
       if (type === 'en-fr') return { w, type, prompt: 'Que signifie ce mot ?', term: '<b>' + App.esc(w.w) + '</b>', answer: w.fr, options: App.shuffle([w.fr].concat(others.map((o) => o.fr))) };
       if (type === 'fr-en') return { w, type, prompt: 'Quel mot anglais signifie…', term: App.esc(w.fr), answer: w.w, options: App.shuffle([w.w].concat(others.map((o) => o.w))) };
-      const re = new RegExp('\\b' + w.w.slice(0, Math.max(4, w.w.length - 3)) + '\\w*', 'i');
-      const sentence = re.test(w.ex) ? w.ex.replace(re, '_____') : w.ex + ' (_____ )';
+      const stem = w.w.slice(0, Math.max(4, w.w.length - 3)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp('(^|[^\\p{L}])' + stem + '\\p{L}*', 'iu'); // \b ne reconnaît pas les lettres accentuées
+      const sentence = re.test(w.ex) ? w.ex.replace(re, '$1_____') : w.ex + ' (_____ )';
       return { w, type, prompt: 'Complétez la phrase', term: '<span style="font-size:20px;font-weight:500">' + App.esc(sentence) + '</span>', answer: w.w, options: App.shuffle([w.w].concat(others.map((o) => o.w))) };
     });
   }
@@ -181,7 +198,7 @@
         body.innerHTML = `<div class="card" style="text-align:center;padding:36px">
           <div style="font-size:54px;font-weight:800">${score}/${qs.length}</div>
           <p class="muted">${score === qs.length ? 'Parfait !' : score >= qs.length * .7 ? 'Très bien !' : 'Les mots ratés reviendront plus tôt — c\'est le principe de la répétition espacée.'}</p>
-          <div class="row" style="justify-content:center"><button class="btn primary" id="q-again">Rejouer</button><button class="btn" id="q-hist">Voir l'historique</button></div></div>` + quizStats(log.concat({ score, total: qs.length }));
+          <div class="row" style="justify-content:center"><button class="btn primary" id="q-again">Rejouer</button><button class="btn" id="q-hist">Voir l'historique</button></div></div>` + quizStats(log.concat({ score, total: qs.length }), hist.length);
         body.querySelector('#q-again').onclick = () => renderQuiz(body, hist, el);
         body.querySelector('#q-hist').onclick = () => { tab = 'history'; render(el, []); };
         return;
@@ -193,7 +210,7 @@
         ${q.type === 'type' ? `<input type="text" id="q-in" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Votre réponse"><div class="row" style="margin-top:10px"><button class="btn ghost" id="q-dunno">Je ne sais pas</button><span class="spacer"></span><button class="btn primary" id="q-check">Vérifier</button></div>`
           : `<div>${q.options.map((o, k) => `<button class="quiz-opt" data-k="${k}">${App.esc(o)}</button>`).join('')}</div>`}
         <div id="q-fb"></div></div>`;
-      const answer = (ok, b, near) => {
+      const answer = (ok, near) => {
         const secs = (Date.now() - t0) / 1000;
         if (ok) score++;
         // Note FSRS : erreur = 1, lent ou presque juste = 2, normal = 3, très rapide = 4
@@ -211,8 +228,9 @@
         const check = () => {
           if (body.querySelector('.feedback')) return;
           const v = inp.value.trim().toLowerCase(); if (!v) return; inp.disabled = true;
-          const a = q.answer.toLowerCase(); const d = lev(v, a);
-          answer(d === 0 || (d === 1 && a.length >= 6), null, d === 1);
+          const a = q.answer.toLowerCase();
+          const d = App.normalize(v) === App.normalize(a) ? 0 : lev(v, a); // accents oubliés : accepté
+          answer(d === 0 || (d === 1 && a.length >= 6), d === 1);
         };
         body.querySelector('#q-check').onclick = check;
         inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } };
@@ -224,7 +242,7 @@
         const ok = q.options[+b.dataset.k] === q.answer;
         body.querySelectorAll('.quiz-opt').forEach((x) => { if (q.options[+x.dataset.k] === q.answer) x.classList.add('right'); });
         if (!ok) b.classList.add('wrong');
-        answer(ok, b);
+        answer(ok);
       });
     };
     const lev = (a, b) => {
@@ -244,14 +262,14 @@
     }
   }
 
-  function quizStats(log) {
+  function quizStats(log, unlocked) {
     if (!log.length) return '';
     const last = log.slice(-20);
     const avg = Math.round(last.reduce((s, x) => s + x.score / x.total, 0) / last.length * 100);
     return `<div class="card" style="margin-top:16px"><div class="stats">
       <div class="stat"><b>${log.length}</b><span>quiz réalisés</span></div>
       <div class="stat"><b>${avg} %</b><span>réussite (20 derniers)</span></div>
-      <div class="stat"><b>${history().length}</b><span>mots débloqués</span></div></div></div>`;
+      <div class="stat"><b>${unlocked}</b><span>mots débloqués</span></div></div></div>`;
   }
 
   App.registerModule({
@@ -262,17 +280,17 @@
     color: '#9a3f5a',
     order: 20,
     widgetSize: 'md',
-    init() { ensureStart(); recordToday(); App.onData(recordToday); },
+    init() { ensureStart(); recordToday(); App.onData(recordToday, 'word'); App.on('newday', recordToday); },
     render,
+    destroy() { offset = 0; }, // en revenant sur la page, on montre le mot d'aujourd'hui
     widget(el) {
       const w = wordFor(today());
       el.innerHTML = wordHtml(w, false, false) + `<div class="row" style="margin-top:14px"><button class="btn sm" id="ww-say">${App.icon('volume', 14)}Écouter</button><a class="btn sm" href="#/word/quiz">Quiz</a></div>`;
       el.querySelector('#ww-say').onclick = () => App.speak(w.w, 'en-GB');
     },
     widgetData() {
-      const now = Date.now(); const cs = cards();
-      return { today: wordFor(today()), dues: history().map((h) => (cs[h.word.w] ? cs[h.word.w].due : 0)), toReview: history().filter((h) => !cs[h.word.w] || cs[h.word.w].due <= now).length };
+      const now = Date.now(); const cs = cards(); const hist = history();
+      return { today: wordFor(today()), dues: hist.map((h) => (cs[h.word.w] ? cs[h.word.w].due : 0)), toReview: hist.filter((h) => !cs[h.word.w] || cs[h.word.w].due <= now).length };
     },
   });
-  App.word = { wordFor, history };
 })();

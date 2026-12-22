@@ -12,24 +12,24 @@ window.ECO_CLAUDE = {
           <ul><li><b>claude.ai</b> et les applications (web, ordinateur, iPhone) pour discuter, écrire, analyser des fichiers ;</li>
           <li><b>Claude Code</b>, un agent qui travaille directement dans vos dossiers : il lit, modifie et exécute du code ;</li>
           <li><b>l'API</b> (plateforme développeurs) pour intégrer Claude dans vos propres programmes.</li></ul>
-          <p>La famille actuelle (Claude 5) comprend plusieurs modèles, du plus puissant au plus rapide :</p>
+          <p>La famille actuelle (Claude 5) comprend plusieurs modèles :</p>
           <ul><li><b>Opus 5.6</b> : le modèle recommandé pour la plupart des usages, notamment le code et le travail d'agent de longue durée ;</li>
           <li><b>Sonnet 5.6</b> : l'équilibre entre vitesse et intelligence, idéal pour le travail courant ;</li>
           <li><b>Haiku 5.5</b> : rapide et économique, parfait pour les gros volumes, les tâches simples ou les sous-agents ;</li>
           <li><b>Fable 5.2</b> : pour le raisonnement le plus exigeant et les tâches d'agent très longues.</li></ul>
           <p>Règle pratique : commencez avec le modèle par défaut, descendez vers Sonnet ou Haiku quand la tâche est simple et répétitive, montez vers Opus quand Claude se trompe sur une tâche difficile.</p>`,
-        points: ['claude.ai = discuter ; Claude Code = agent qui agit dans vos fichiers ; API = intégrer Claude dans un programme', 'Opus = le plus puissant, Sonnet = équilibre, Haiku = rapide et économique', 'Choisir le modèle selon la difficulté de la tâche, pas par habitude'],
+        points: ['claude.ai = discuter ; Claude Code = agent qui agit dans vos fichiers ; API = intégrer Claude dans un programme', 'Opus = le choix recommandé au quotidien, Sonnet = équilibre, Haiku = rapide et économique, Fable = le plus puissant', 'Choisir le modèle selon la difficulté de la tâche, pas par habitude'],
         quiz: [
           { q: 'Quel outil permet à Claude de modifier et d\'exécuter le code de votre projet ?', o: ['claude.ai', 'Claude Code', 'Haiku', 'Un Artifact'], a: 1, why: 'Claude Code est l\'agent qui travaille directement dans vos dossiers.' },
           { q: 'Pour des tâches simples lancées en grand nombre, quel modèle est le plus adapté ?', o: ['Opus', 'Haiku', 'Toujours le plus gros', 'Aucun'], a: 1, why: 'Haiku est rapide et économique.' },
         ],
-        cards: [['Les 3 façons d\'utiliser Claude', 'claude.ai / applis, Claude Code (agent dans vos fichiers), API (programmes)'], ['Opus vs Sonnet vs Haiku', 'Opus : le plus puissant · Sonnet : équilibre coût/qualité · Haiku : rapide et économique']] },
+        cards: [['Les 3 façons d\'utiliser Claude', 'claude.ai / applis, Claude Code (agent dans vos fichiers), API (programmes)'], ['Opus vs Sonnet vs Haiku', 'Opus : recommandé pour la plupart des usages · Sonnet : équilibre coût/qualité · Haiku : rapide et économique · Fable : le plus exigeant']] },
       { id: 'claudeai', title: 'claude.ai : projets, artifacts, connecteurs', min: 4,
         body: `<p>Dans claude.ai, quelques fonctions changent complètement l'usage :</p>
           <ul><li><b>Projets</b> : un espace par sujet avec des fichiers et des instructions communes à toutes les conversations du projet. Idéal pour un cours, un mémoire, un client.</li>
           <li><b>Artifacts</b> : Claude produit un document, une page ou une petite application affichée à côté de la conversation, que vous pouvez modifier et partager.</li>
           <li><b>Connecteurs</b> : relient Claude à vos outils (agenda, e-mails, Drive…) grâce au protocole MCP (voir le chapitre MCP).</li>
-          <li><b>Mémoire</b> et <b>styles</b> : Claude retient des préférences entre les conversations ; les styles règlent le ton des réponses.</li>
+          <li><b>Mémoire</b> et <b>instructions</b> : Claude retient du contexte entre les conversations ; vos instructions (réglages) et les skills règlent le ton des réponses.</li>
           <li><b>Recherche</b> : Claude consulte de nombreuses sources sur le web et rédige une synthèse citée.</li>
           <li><b>Skills</b> : les compétences ajoutées à votre compte sont aussi utilisables dans Claude Code.</li></ul>
           <p>Astuce : si vous répétez les mêmes consignes dans chaque conversation, mettez-les dans les instructions d'un Projet.</p>`,
@@ -69,15 +69,15 @@ window.ECO_CLAUDE = {
         ],
         cards: [['Les 4 ingrédients d\'un prompt clair', 'Objectif · public · contexte utile · format attendu (+ le pourquoi des contraintes)'], ['Règle du « collègue nouveau »', 'Écrire comme pour un collègue brillant qui ne connaît rien de votre situation']] },
       { id: 'exemples', title: 'Exemples et format de sortie', min: 5,
-        body: `<p>Donner <b>des exemples</b> (« multishot ») est l'un des moyens les plus fiables d'obtenir le bon ton et le bon format. Donnez-en 2 ou 3, variés, et entourez-les clairement (par ex. <code>&lt;exemple&gt;…&lt;/exemple&gt;</code>).</p>
+        body: `<p>Donner <b>des exemples</b> (« multishot ») est l'un des moyens les plus fiables d'obtenir le bon ton et le bon format. Donnez-en 3 à 5, variés, et entourez-les clairement (par ex. <code>&lt;exemple&gt;…&lt;/exemple&gt;</code>).</p>
           <p>Pour le format :</p>
           <ul><li><b>Dites quoi faire plutôt que quoi éviter</b> : « écris en paragraphes fluides » plutôt que « n'utilise pas de markdown ».</li>
           <li>Décrivez la forme exacte : nombre de parties, longueur, titres, tableau…</li>
           <li>Pour des données à réutiliser, demandez du JSON avec un schéma (ou les <i>structured outputs</i> de l'API).</li>
-          <li>Les modèles récents écrivent volontiers long : <b>demandez explicitement la concision</b> si vous la voulez.</li></ul>`,
-        points: ['2–3 exemples variés et bien délimités', 'Formuler positivement : ce qu\'il faut faire', 'Demander explicitement la concision'],
+          <li>La longueur des réponses varie selon le modèle : <b>demandez explicitement la concision</b> si vous la voulez.</li></ul>`,
+        points: ['3–5 exemples variés et bien délimités', 'Formuler positivement : ce qu\'il faut faire', 'Demander explicitement la concision'],
         quiz: [{ q: 'Quelle consigne est la plus efficace ?', o: ['« N\'utilise pas de markdown »', '« Réponds en paragraphes de prose, sans titres »', '« Pas de puces, pas de gras, pas de titres »', '« Évite le formatage »'], a: 1, why: 'Une instruction positive décrit le résultat voulu.' }],
-        cards: [['Multishot', 'Donner 2–3 exemples du résultat attendu, délimités (ex. balises <exemple>)'], ['Consigne positive', 'Dire ce qu\'il faut faire (« écris en prose ») plutôt que ce qu\'il faut éviter']] },
+        cards: [['Multishot', 'Donner 3–5 exemples du résultat attendu, délimités (ex. balises <exemple>)'], ['Consigne positive', 'Dire ce qu\'il faut faire (« écris en prose ») plutôt que ce qu\'il faut éviter']] },
       { id: 'xml', title: 'Structurer avec des balises XML et de longs documents', min: 5,
         body: `<p>Quand un prompt mélange consignes, contexte, exemples et données, séparez-les avec des <b>balises XML</b> : Claude sait exactement ce qui est quoi.</p>
           <pre><code>&lt;contexte&gt;Je prépare un oral de 10 min…&lt;/contexte&gt;
@@ -93,14 +93,14 @@ window.ECO_CLAUDE = {
         cards: [['Pourquoi des balises XML ?', 'Séparer clairement consignes, contexte, exemples et données dans un prompt'], ['Long document : ordre conseillé', 'Document(s) en haut, question/consignes à la fin']] },
       { id: 'avance', title: 'Rôle, réflexion et chaînage', min: 6,
         body: `<ul><li><b>Rôle</b> : dans un prompt système (ou les instructions d'un Projet), définir un rôle et un périmètre (« Tu es correcteur de copies de droit L1… ») oriente vocabulaire, exigence et ton.</li>
-          <li><b>Réflexion</b> : les modèles Claude 5 réfléchissent déjà ; réglez plutôt l'<b>effort</b>. Si la réflexion est désactivée, demandez un raisonnement étape par étape dans des balises séparées de la réponse.</li>
+          <li><b>Réflexion</b> : les modèles Claude 5 réfléchissent déjà ; pour pousser la réflexion, réglez l'<b>effort</b> plutôt que de réclamer le raisonnement détaillé dans la réponse (certains modèles peuvent le refuser).</li>
           <li><b>Chaîner les prompts</b> : découpez une grosse tâche en étapes (extraire → analyser → rédiger → relire) et donnez à chaque étape le résultat de la précédente. Plus fiable qu'un prompt géant.</li>
-          <li><b>Préremplissage</b> (commencer la réponse de Claude à sa place) : déconseillé sur les modèles récents ; préférez des consignes de format directes ou des sorties structurées.</li>
+          <li><b>Préremplissage</b> (commencer la réponse de Claude à sa place) : plus pris en charge par l'API depuis les modèles 4.6 ; utilisez des consignes de format directes ou des sorties structurées.</li>
           <li><b>Pas de sur-insistance</b> : les MAJUSCULES et « CRITIQUE !!! » ne sont plus utiles avec les modèles récents, qui suivent les instructions de près ; cela peut même les rendre trop rigides.</li></ul>`,
         points: ['Rôle + périmètre dans le prompt système', 'Découper les grosses tâches en étapes chaînées', 'Pas de MAJUSCULES : être précis suffit'],
         quiz: [
           { q: 'Rédiger un dossier complet en une seule demande donne un résultat moyen. Que faire ?', o: ['Écrire la demande en majuscules', 'Chaîner : plan → parties → relecture', 'Changer de langue', 'Ajouter « c\'est très important »'], a: 1, why: 'Découper en étapes rend chaque étape plus fiable.' },
-          { q: 'Sur les modèles récents, le préremplissage de la réponse est…', o: ['Indispensable', 'Déconseillé, remplacé par des consignes de format ou des sorties structurées', 'Obligatoire pour le JSON', 'Interdit sur claude.ai uniquement'], a: 1, why: 'La documentation recommande de migrer vers d\'autres approches.' },
+          { q: 'Sur les modèles récents, le préremplissage de la réponse est…', o: ['Indispensable', 'Plus pris en charge, remplacé par des consignes de format ou des sorties structurées', 'Obligatoire pour le JSON', 'Interdit sur claude.ai uniquement'], a: 1, why: 'Depuis les modèles 4.6, l\'API refuse une réponse préremplie.' },
         ],
         cards: [['Chaînage de prompts', 'Découper une tâche en étapes ; chaque étape reçoit le résultat de la précédente'], ['MAJUSCULES / « CRITIQUE » ?', 'Inutile avec les modèles récents : être précis suffit, sinon risque de rigidité']] },
       { id: 'iterer', title: 'Itérer comme un pro', min: 4,
@@ -122,7 +122,7 @@ window.ECO_CLAUDE = {
           <ul><li>Windows (PowerShell) : <code>irm https://claude.ai/install.ps1 | iex</code></li>
           <li>macOS / Linux : <code>curl -fsSL https://claude.ai/install.sh | bash</code></li>
           <li>Autres : <code>winget install Anthropic.ClaudeCode</code>, Homebrew, ou npm <code>npm install -g @anthropic-ai/claude-code</code>.</li></ul>
-          <p>Sous Windows, installer <b>Git for Windows</b> est recommandé. Il faut un compte payant (Pro, Max, Team, Enterprise) ou la Console API ; l'offre gratuite de claude.ai ne donne pas accès à Claude Code.</p>
+          <p>Sous Windows, installer <b>Git for Windows</b> est recommandé. Il faut un compte payant (Pro, Max, Ultra, Team, Enterprise) ou la Console API ; l'offre gratuite de claude.ai ne donne pas accès à Claude Code.</p>
           <p><b>Lancer</b> : ouvrez un terminal <b>dans le dossier du projet</b> et tapez <code>claude</code>. Utiles : <code>claude --version</code>, <code>claude update</code>, <code>claude doctor</code>.</p>
           <p><b>Où l'utiliser</b> : terminal, application de bureau (onglet Code), web (claude.ai/code), extensions VS Code et JetBrains. Les réglages <code>~/.claude</code> sont partagés.</p>
           <p><b>Reprendre</b> : <code>claude -c</code> reprend la dernière conversation du dossier, <code>claude -r</code> permet d'en choisir une.</p>`,
@@ -154,8 +154,8 @@ window.ECO_CLAUDE = {
       { id: 'permissions', title: 'Les modes de permission', min: 5,
         body: `<p>Claude Code demande l'autorisation avant les actions sensibles. Le <b>mode</b> règle ce comportement :</p>
           <ul><li><b>default</b> : demande avant de modifier ou d'exécuter.</li>
-          <li><b>acceptEdits</b> : accepte automatiquement les modifications de fichiers et les commandes courantes dans le dossier de travail.</li>
-          <li><b>plan</b> : lecture seule ; Claude explore et rédige un plan, sans rien modifier avant votre accord. Idéal pour les grosses tâches.</li>
+          <li><b>acceptEdits</b> : accepte automatiquement les modifications de fichiers et les commandes de fichiers courantes (mkdir, mv, cp…) dans le dossier de travail.</li>
+          <li><b>plan</b> : exploration ; Claude lit et rédige un plan, en principe sans modifier vos fichiers avant votre accord (une commande shell peut toutefois les changer). Idéal pour les grosses tâches.</li>
           <li><b>auto</b> : un classificateur examine les actions risquées et laisse passer le reste (mode de départ par défaut sur les versions récentes du terminal et de VS Code).</li>
           <li><b>bypassPermissions</b> : ne demande presque plus rien ; seulement dans un environnement isolé (conteneur, machine jetable).</li></ul>
           <p>On change de mode avec <b>Maj+Tab</b>, au lancement avec <code>--permission-mode plan</code>, ou par défaut dans les réglages. <code>/permissions</code> gère les règles « toujours autoriser / demander / refuser ».</p>`,
@@ -217,17 +217,17 @@ window.ECO_CLAUDE = {
           <li><b>Sous-agents pour les recherches</b> : « Utilise un sous-agent pour trouver où on valide les e-mails » ; la recherche bruyante se fait dans un contexte séparé, seul le résumé revient.</li>
           <li><b>Mentionnez</b> les fichiers utiles avec <code>@</code> au lieu de laisser Claude tout lire.</li>
           <li>Les informations durables (commandes, conventions) vont dans <b>CLAUDE.md</b>, pas dans la conversation.</li>
-          <li>Les <b>plugins et serveurs MCP</b> activés consomment du contexte à chaque tour : n'activez que ce qui sert.</li></ul>`,
+          <li>Les <b>plugins</b> ajoutent leurs descriptions au contexte ; les outils <b>MCP</b> sont par défaut chargés à la demande : n'activez que ce qui sert.</li></ul>`,
         points: ['Une tâche = une conversation', 'Sous-agents pour les recherches qui génèrent beaucoup de texte', 'Le durable dans CLAUDE.md, pas dans le chat'],
         quiz: [{ q: 'Pourquoi déléguer une grosse recherche à un sous-agent ?', o: ['C\'est plus joli', 'Son contexte est séparé : seul le résumé revient dans la conversation principale', 'Il est gratuit', 'Il a accès à internet'], a: 1, why: 'L\'isolation du contexte garde la conversation principale légère.' }],
         cards: [['Pourquoi un sous-agent pour chercher ?', 'Contexte séparé : la recherche bruyante ne pollue pas la conversation principale']] },
       { id: 'checkpoints', title: 'Checkpoints, git et travail en parallèle', min: 5,
         body: `<p><b>Checkpoints</b> : chaque message que vous envoyez crée un point de restauration (les 100 derniers sont gardés). <code>/rewind</code> ou Échap Échap permet de restaurer le code, la conversation, ou les deux.</p>
-          <p class="muted">Limite : seules les modifications faites par les outils d'édition de Claude sont suivies ; ce qui passe par une commande shell (suppression, migration…) ne l'est pas. <b>Git reste votre vraie sécurité</b> : committez souvent.</p>
+          <p class="muted">Limite : seuls les fichiers modifiés par les outils d'édition de Claude sont suivis ; un fichier changé uniquement par une commande shell (suppression, migration…) ne l'est pas. <b>Git reste votre vraie sécurité</b> : committez souvent.</p>
           <p><b>Parallèle</b> : <code>claude -w nom</code> (ou <code>--worktree</code>) ouvre une session dans un <i>git worktree</i> séparé, pour faire avancer deux tâches sans qu'elles se marchent dessus. Ajoutez un fichier <code>.worktreeinclude</code> pour y copier des fichiers ignorés comme <code>.env</code>.</p>`,
-        points: ['/rewind restaure code et/ou conversation', 'Les commandes shell ne sont pas couvertes par les checkpoints : git !', 'claude -w = session isolée dans un worktree'],
-        quiz: [{ q: 'Claude a supprimé des fichiers avec une commande rm. /rewind les restaure-t-il ?', o: ['Oui, toujours', 'Non : seules les modifications via les outils d\'édition sont suivies', 'Seulement sous Windows', 'Seulement en mode plan'], a: 1, why: 'Les effets des commandes shell ne sont pas dans les checkpoints.' }],
-        cards: [['Limite des checkpoints', 'Ne couvrent pas ce que font les commandes shell : utiliser git'], ['claude -w nom', 'Lance une session dans un git worktree séparé (travail en parallèle)']] },
+        points: ['/rewind restaure code et/ou conversation', 'Un fichier changé seulement par le shell n\'est pas suivi : git !', 'claude -w = session isolée dans un worktree'],
+        quiz: [{ q: 'Claude a supprimé avec rm des fichiers qu\'il n\'avait jamais modifiés. /rewind les restaure-t-il ?', o: ['Oui, toujours', 'Non : seules les modifications via les outils d\'édition sont suivies', 'Seulement sous Windows', 'Seulement en mode plan'], a: 1, why: 'Un fichier touché uniquement par le shell n\'est pas dans les checkpoints.' }],
+        cards: [['Limite des checkpoints', 'Ne couvrent pas un fichier changé uniquement par le shell : utiliser git'], ['claude -w nom', 'Lance une session dans un git worktree séparé (travail en parallèle)']] },
     ] },
 
     /* ================================================================ */
@@ -407,7 +407,7 @@ Ne modifie aucun fichier.</code></pre>
           <li>local (stdio) : <code>claude mcp add --transport stdio monserveur -- npx -y paquet-du-serveur</code> (les options avant le nom, la commande après <code>--</code>)</li></ul>
           <p><b>Portée</b> (<code>--scope</code>) : <code>local</code> (défaut, vous et ce projet), <code>project</code> (fichier <code>.mcp.json</code> partagé), <code>user</code> (tous vos projets).</p>
           <p>Gérer : <code>claude mcp list</code>, <code>claude mcp remove nom</code> ; dans une session, <code>/mcp</code> (état, reconnexion, connexion OAuth).</p>
-          <p>Les outils MCP s'appellent <code>mcp__serveur__outil</code> : c'est ce nom qu'on utilise dans les règles de permission et les hooks. Chaque serveur activé consomme du contexte : n'activez que les utiles.</p>`,
+          <p>Les outils MCP s'appellent <code>mcp__serveur__outil</code> : c'est ce nom qu'on utilise dans les règles de permission et les hooks. Par défaut, seuls les noms des outils sont chargés au départ (coût faible), mais n'activez que des serveurs utiles et fiables.</p>`,
         points: ['MCP = standard pour brancher Claude sur des outils externes', 'claude mcp add --transport http|stdio …', 'Portées : local, project (.mcp.json), user'],
         quiz: [
           { q: 'Quelle portée partage un serveur MCP avec toute l\'équipe via le dépôt ?', o: ['local', 'project (.mcp.json)', 'user', 'global'], a: 1, why: 'La portée project écrit dans .mcp.json, versionné.' },
@@ -478,7 +478,7 @@ Ne modifie aucun fichier.</code></pre>
       ['claude mcp add --transport http nom url', 'Serveur MCP distant'], ['claude mcp add --transport stdio nom -- commande', 'Serveur MCP local'], ['--scope local|project|user', 'Portée du serveur'],
       ['claude mcp list · remove nom', 'Lister · retirer'], ['mcp__serveur__outil', 'Nom d\'un outil MCP'], ['/plugin marketplace add owner/repo', 'Ajouter un catalogue'], ['/plugin install nom@marketplace', 'Installer un plugin'], ['/reload-plugins', 'Recharger les plugins'] ] },
     { cat: 'Prompting', items: [
-      ['Objectif + public + contexte + format', 'Les 4 ingrédients'], ['Le pourquoi', 'Expliquer la raison d\'une contrainte'], ['2–3 exemples', 'Multishot, bien délimités'], ['Balises XML', 'Séparer consignes, contexte, données'],
+      ['Objectif + public + contexte + format', 'Les 4 ingrédients'], ['Le pourquoi', 'Expliquer la raison d\'une contrainte'], ['3–5 exemples', 'Multishot, bien délimités'], ['Balises XML', 'Séparer consignes, contexte, données'],
       ['Documents en haut', 'Question à la fin'], ['Consigne positive', 'Dire quoi faire plutôt que quoi éviter'], ['Chaîner', 'Découper une grosse tâche en étapes'], ['ultrathink', 'Réflexion plus poussée pour un tour'],
       ['« Pose-moi des questions »', 'Avant une grosse tâche'], ['Moyen de vérifier', 'Tests, commande, capture, résultat attendu'] ] },
   ],
@@ -486,7 +486,7 @@ Ne modifie aucun fichier.</code></pre>
   /* ====================== Atelier de prompts ====================== */
   workshop: [
     { id: 'w1', title: 'Le résumé vague', bad: 'Résume ce texte.', goal: 'Vous avez un article de 8 pages sur l\'inflation pour un exposé de 5 minutes devant votre classe.',
-      good: 'Voici un article sur l\'inflation (ci-dessous, dans <article>). Je dois le présenter en 5 minutes à ma classe de L2 éco, qui ne l\'a pas lu.\nFais-moi :\n1. 5 puces avec les idées principales (une phrase chacune, chiffres clés en gras) ;\n2. un plan d\'exposé en 3 parties ;\n3. une limite de l\'étude à mentionner en conclusion.\n<article>…</article>',
+      good: '<article>…</article>\nVoici un article sur l\'inflation (ci-dessus, dans <article>). Je dois le présenter en 5 minutes à ma classe de L2 éco, qui ne l\'a pas lu.\nFais-moi :\n1. 5 puces avec les idées principales (une phrase chacune, chiffres clés en gras) ;\n2. un plan d\'exposé en 3 parties ;\n3. une limite de l\'étude à mentionner en conclusion.',
       check: ['Objectif précis (exposé de 5 min)', 'Public indiqué', 'Format décrit (puces, plan…)', 'Document délimité', 'Longueur maîtrisée'] },
     { id: 'w2', title: 'Le mail froid', bad: 'Écris un mail pour demander un stage.', goal: 'Vous cherchez un stage de 2 mois en marketing digital chez une PME lyonnaise que vous admirez.',
       good: 'Rédige un e-mail de candidature spontanée pour un stage de 2 mois (juin–juillet) en marketing digital chez [PME], à Lyon.\nContexte : je suis en L3, j\'ai géré le compte Instagram de mon association (+3 000 abonnés en un an).\nObjectif : obtenir un entretien. Ton : professionnel mais chaleureux, pas de formules toutes faites.\nContraintes : moins de 150 mots, car il sera lu sur téléphone ; un objet accrocheur ; une phrase qui montre que je connais leur dernière campagne.',

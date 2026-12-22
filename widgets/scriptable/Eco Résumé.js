@@ -73,7 +73,9 @@ w.addSpacer(8);
 // Ligne 2 : tuiles
 const row = w.addStack(); row.spacing = 8;
 const todayKey = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-const ev = (mods.calendar || []).filter((e) => e.date >= todayKey)[0];
+const hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+// comme dans l'app : on saute les évènements du jour déjà terminés
+const ev = (mods.calendar || []).filter((e) => e.date > todayKey || (e.date === todayKey && (!e.start || (e.end && e.end < e.start) || (e.end || e.start) >= hm)))[0];
 tile(row, "Agenda", ev ? ev.title : "Libre", ev ? (ev.date.slice(8) + "/" + ev.date.slice(5, 7) + (ev.start ? " · " + ev.start : "")) : "rien de prévu", new Color("#2f5d8a"));
 const lang = mods.lang;
 const minute = Date.now() / 60000;

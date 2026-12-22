@@ -40,10 +40,10 @@ window.ECO_TRADING.chapters = [
       <p><b>Ordre à cours limité</b> (<i>limit</i>) : « achète seulement à 100 ou moins ». Prix garanti, exécution non garantie (l'ordre peut ne jamais être rempli, ou seulement en partie).</p>
       <p><b>Ordre stop</b> (<i>stop-loss</i>) : se déclenche quand le prix franchit un seuil, en général pour couper une perte. Attention : un stop « market » peut être exécuté bien plus bas que prévu lors d'un krach (<i>gap</i>). Le <b>stop-limit</b> fixe un prix limite, au risque de ne pas être exécuté du tout.</p>
       <p><b>Take-profit</b> : ordre qui encaisse le gain à un niveau fixé à l'avance.</p>
-      <p><b>Frais maker / taker</b> : un ordre limite qui attend dans le carnet <i>apporte</i> de la liquidité (maker, frais plus bas) ; un ordre au marché en <i>retire</i> (taker, frais plus élevés). Sur une plateforme crypto, l'ordre de grandeur est <b>0,02 à 0,2 %</b> par ordre.</p>
+      <p><b>Frais maker / taker</b> : un ordre limite qui attend dans le carnet <i>apporte</i> de la liquidité (maker, frais plus bas) ; un ordre au marché en <i>retire</i> (taker, frais plus élevés). Sur une plateforme crypto, pour un petit compte, comptez d'environ <b>0,1 %</b> à <b>0,8 %</b> par ordre selon la plateforme.</p>
       <p><b>Glissement</b> (<i>slippage</i>) : différence entre le prix attendu et le prix obtenu. Il vient du spread, de la vitesse du marché et de la taille de votre ordre.</p>
       <div class="tr-note"><b>Le calcul qui change tout :</b> avec 0,1 % de frais par ordre et 0,05 % de slippage, un aller-retour coûte environ 0,3 %. Une stratégie qui fait 200 allers-retours par an paie ~60 % de son capital en coûts ! Moins un bot trade, plus il a de chances de survivre aux frais.</div>`,
-    keys: ['Market = exécution garantie ; limit = prix garanti', 'Stop-loss pour couper les pertes (attention aux gaps)', 'Frais + slippage ≈ 0,2-0,5 % par aller-retour : la fréquence de trading coûte cher'],
+    keys: ['Market = exécution garantie ; limit = prix garanti', 'Stop-loss pour couper les pertes (attention aux gaps)', 'Frais + slippage : au moins 0,2 % par aller-retour, parfois plus de 1 % : la fréquence de trading coûte cher'],
     quiz: [
       { q: 'Quel ordre garantit le prix mais pas l\'exécution ?', o: ['Market', 'Limit', 'Stop market', 'Aucun'], a: 1, why: 'Un ordre limite ne s\'exécute qu\'au prix demandé ou mieux.' },
       { q: 'Pourquoi les frais « maker » sont-ils souvent plus bas ?', o: ['Parce que l\'ordre est plus petit', 'Parce que l\'ordre apporte de la liquidité au carnet', 'Parce que c\'est la nuit', 'Parce que l\'ordre est au marché'], a: 1, why: 'La plateforme récompense ceux qui alimentent le carnet d\'ordres.' },
@@ -165,7 +165,7 @@ equity         = (1 + df["strat"]).cumprod()</code></pre>
       <ul>
       <li><b>Rendement total</b> et <b>rendement annualisé</b> (CAGR) : (capital final / capital initial)<sup>1/années</sup> − 1.</li>
       <li><b>Volatilité annualisée</b> : écart-type des rendements journaliers × √365 pour la crypto (marché ouvert tous les jours), × √252 pour les actions (jours de bourse).</li>
-      <li><b>Ratio de Sharpe</b> : rendement moyen / volatilité (annualisés). Il mesure le rendement par unité de risque. En dessous de 0,5, c'est faible ; au-dessus de 1, c'est bon ; au-dessus de 2-3 en backtest, soyez méfiant.</li>
+      <li><b>Ratio de Sharpe</b> : (rendement moyen − taux sans risque) / volatilité (annualisés). Il mesure le rendement par unité de risque. En dessous de 0,5, c'est faible ; au-dessus de 1, c'est bon ; au-dessus de 2-3 en backtest, soyez méfiant.</li>
       <li><b>Drawdown maximal</b> : la pire chute du sommet au creux. C'est ce que vous devrez supporter psychologiquement.</li>
       <li><b>Nombre de trades</b>, <b>taux de réussite</b> et <b>gain moyen / perte moyenne</b>.</li>
       <li><b>Profit factor</b> : somme des gains / somme des pertes. Au-dessus de 1,3-1,5 après frais, cela devient intéressant.</li>
@@ -174,7 +174,7 @@ equity         = (1 + df["strat"]).cumprod()</code></pre>
       <p><b>Toujours comparer</b> à la référence (buy and hold) sur la même période, avec les mêmes coûts : battre « ne rien faire » est le premier test à réussir.</p>`,
     keys: ['CAGR, volatilité, Sharpe, drawdown max, profit factor', 'Sharpe > 1 bon ; > 3 en backtest = suspect', 'Toujours comparer au buy and hold'],
     quiz: [
-      { q: 'Que mesure le ratio de Sharpe ?', o: ['Le nombre de trades', 'Le rendement par unité de volatilité', 'La perte maximale', 'Le taux de réussite'], a: 1, why: 'Rendement moyen divisé par l\'écart-type des rendements.' },
+      { q: 'Que mesure le ratio de Sharpe ?', o: ['Le nombre de trades', 'Le rendement par unité de volatilité', 'La perte maximale', 'Le taux de réussite'], a: 1, why: 'Rendement moyen au-delà du taux sans risque, divisé par l\'écart-type des rendements.' },
       { q: 'Un profit factor de 0,8 signifie…', o: ['La stratégie gagne', 'Les pertes dépassent les gains', '80 % de trades gagnants', '80 % d\'exposition'], a: 1, why: 'Somme des gains / somme des pertes < 1 : perdant.' },
       { q: 'Pourquoi √365 pour la crypto et √252 pour les actions ?', o: ['Habitude', 'Nombre de jours de cotation par an', 'Différence de frais', 'Différence de volatilité'], a: 1, why: 'La crypto cote tous les jours, les actions environ 252 jours par an.' },
     ] },
@@ -226,7 +226,7 @@ rows = ex.fetch_ohlcv("BTC/USDT", timeframe="1d", limit=1000)
 df = pd.DataFrame(rows, columns=["ts", "open", "high", "low", "close", "volume"])
 df["ts"] = pd.to_datetime(df["ts"], unit="ms")
 df = df.set_index("ts")
-df.to_csv("data/btc_1d.csv")</code></pre>
+df.to_csv("btc_1d.csv")</code></pre>
       <p><b>3. Backtester</b> un croisement de moyennes (voir le chapitre Backtest), puis tracer la courbe :</p>
       <pre><code>import matplotlib.pyplot as plt
 bh = (1 + df["ret"]).cumprod()
@@ -259,7 +259,7 @@ plt.legend(); plt.yscale("log"); plt.show()</code></pre>
       <p><b>Choisir une plateforme autorisée</b> : en Europe, le règlement <b>MiCA</b> encadre les prestataires de services sur crypto-actifs (CASP), qui doivent être agréés. Consultez les listes de l'<b>AMF</b>, y compris ses <b>listes noires</b> de sites non autorisés.</p>
       <p><b>Fiscalité des particuliers (principes)</b> :</p>
       <ul><li>Les plus-values sur crypto-actifs sont imposables lors d'une <b>cession contre de la monnaie classique</b> (euros) ou d'un achat de bien ; les échanges crypto contre crypto ne sont pas imposés à ce moment-là pour un particulier (régime occasionnel). Elles relèvent par défaut du <b>prélèvement forfaitaire unique</b> (« flat tax », 31,4 % depuis 2026, impôt + prélèvements sociaux) et se déclarent avec le formulaire <b>2086</b>.</li>
-      <li>Une activité très fréquente et professionnelle peut être requalifiée dans un autre régime (BIC).</li>
+      <li>Une activité exercée dans des conditions proches de celles d'un professionnel relève d'un autre régime (BNC, ou BIC pour une véritable activité commerciale).</li>
       <li>Les comptes ouverts sur des plateformes <b>étrangères</b> doivent être déclarés chaque année (formulaire <b>3916-bis</b> pour les comptes d'actifs numériques), même s'ils sont vides ou inutilisés : l'oubli est sanctionné par une amende.</li>
       <li>Actions et ETF : plus-values également soumises par défaut à la flat tax ; le <b>PEA</b> offre une fiscalité avantageuse mais ne permet pas tout (pas de crypto, univers limité, peu d'API).</li></ul>
       <p><b>Gardez des traces</b> : votre bot doit exporter chaque ordre (date, prix, quantité, frais) dans un fichier : c'est indispensable pour calculer vos plus-values.</p>
@@ -330,7 +330,7 @@ window.ECO_TRADING.glossary = [
   ['Profit factor', 'Somme des gains divisée par la somme des pertes.'],
   ['Rate limit', 'Nombre maximal de requêtes autorisées par une API sur une durée donnée.'],
   ['RSI', 'Indice de force relative (0-100) : surachat au-dessus de 70, survente sous 30.'],
-  ['Sharpe (ratio)', 'Rendement divisé par la volatilité : rendement par unité de risque.'],
+  ['Sharpe (ratio)', 'Rendement au-delà du taux sans risque, divisé par la volatilité : rendement par unité de risque.'],
   ['Short', 'Position vendeuse, qui gagne si le prix baisse.'],
   ['Slippage', 'Écart entre le prix attendu et le prix réellement obtenu.'],
   ['SMA', 'Moyenne mobile simple des N dernières clôtures.'],
