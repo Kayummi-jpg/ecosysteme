@@ -43,7 +43,7 @@
   /** Construit une question à partir d'un id de carte */
   function question(id) {
     const p = id.split(':');
-    if (p[1] === 'q') { const c = chap(p[2]); const q = c && c.quiz[+p[3]]; if (!q) return null; return { kind: 'Cours · ' + c.title, q: q.q, o: q.o, a: q.a, why: q.why }; }
+    if (p[1] === 'q') { const c = chap(p[2]); const q = c && c.quiz[+p[3]]; if (!q) return null; return Object.assign(App.mix(q), { kind: 'Cours · ' + c.title }); }
     if (p[1] === 'e') {
       const e = H().events[+p[2]]; if (!e) return null;
       const years = new Set([e[0]]); const deltas = App.shuffle([1, 2, 3, 4, 5, 6, 8, 10, 12, 15, -1, -2, -3, -4, -5, -6, -8, -10, -12, -15]);

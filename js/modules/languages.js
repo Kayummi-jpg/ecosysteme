@@ -815,7 +815,7 @@
     };
     const qBox = body.querySelector('#rd-q');
     if (qBox) {
-      qBox.innerHTML = r.questions.map((q, qi) => `<div class="cl-qitem" data-qi="${qi}" style="margin-bottom:14px"><p style="font-weight:600;margin:0 0 4px">${esc(q.q)}</p>${q.o.map((o, oi) => `<button class="quiz-opt" data-oi="${oi}">${esc(o)}</button>`).join('')}</div>`).join('');
+      qBox.innerHTML = r.questions.map((q, qi) => `<div class="cl-qitem" data-qi="${qi}" style="margin-bottom:14px"><p style="font-weight:600;margin:0 0 4px">${esc(q.q)}</p>${App.shuffle(q.o.map((o, oi) => oi)).map((oi) => `<button class="quiz-opt" data-oi="${oi}">${esc(q.o[oi])}</button>`).join('')}</div>`).join('');
       qBox.querySelectorAll('.cl-qitem').forEach((item) => item.querySelectorAll('[data-oi]').forEach((b) => b.onclick = () => {
         if (item.dataset.ans) return; item.dataset.ans = 1; const q = r.questions[+item.dataset.qi];
         item.querySelectorAll('[data-oi]').forEach((x) => { if (+x.dataset.oi === q.a) x.classList.add('right'); });

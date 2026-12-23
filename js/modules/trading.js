@@ -195,7 +195,7 @@
   /* ================= Révision ================= */
   function question(id) {
     const p = id.split(':');
-    if (p[1] === 'q') { const c = chap(p[2]); const q = c && c.quiz[+p[3]]; return q ? { kind: c.title, q: App.esc(q.q), o: q.o, a: q.a, why: q.why } : null; }
+    if (p[1] === 'q') { const c = chap(p[2]); const q = c && c.quiz[+p[3]]; return q ? Object.assign(App.mix(q), { kind: c.title, q: App.esc(q.q) }) : null; }
     if (p[1] === 'g') {
       const g = T().glossary[+p[2]]; if (!g) return null;
       const o = App.shuffle([g].concat(App.shuffle(T().glossary.filter((x) => x !== g)).slice(0, 3))).map((x) => x[0]);
@@ -285,7 +285,7 @@
       </article>`;
     main.querySelector('#t-back').onclick = () => { openChap = null; rerender(); };
     main.querySelector('#t-read').onclick = () => { markRead(c.id); App.toast('Chapitre ajouté aux révisions'); rerender(); };
-    main.querySelector('#t-quiz').onclick = () => quiz(main, c.quiz.map((q) => ({ kind: c.title, q: App.esc(q.q), o: q.o, a: q.a, why: q.why })), { onScore: (ok) => { S.update('quizBest', {}, (b) => Object.assign({}, b, { [c.id]: Math.max(ok, b[c.id] || 0) })); markRead(c.id); } }, rerender);
+    main.querySelector('#t-quiz').onclick = () => quiz(main, c.quiz.map((q) => Object.assign(App.mix(q), { kind: c.title, q: App.esc(q.q) })), { onScore: (ok) => { S.update('quizBest', {}, (b) => Object.assign({}, b, { [c.id]: Math.max(ok, b[c.id] || 0) })); markRead(c.id); } }, rerender);
     const n = main.querySelector('#t-next'); if (n) n.onclick = () => { openChap = T().chapters[idx + 1].id; rerender(); window.scrollTo(0, 0); };
   }
 

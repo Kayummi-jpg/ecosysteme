@@ -13,6 +13,13 @@ if (safe()) {
   await group('Accessibilité : chaque bouton et champ a un nom', async () => {
     const bad = []; for (const id of ids) { await p.go(id); await W(50); const seen = new Set(), scan = (t) => p.$$('#view button, #view a[href], #view input, #view select, #view textarea').filter((e) => e.offsetParent).forEach((e) => { const n = (e.getAttribute('aria-label') || e.title || e.textContent || e.placeholder || (e.labels && [...e.labels].map((l) => l.textContent).join('')) || '').trim(); if (!n) seen.add(`${id}${t} : ${e.outerHTML.slice(0, 110)}`); }); scan(''); const n = p.$$('#view .tabs button').length; for (let i = 1; i < n; i++) { const b = p.$$('#view .tabs button')[i]; if (!b) break; b.click(); await W(30); scan('/' + i); } bad.push(...seen); } eq('tous nommés', bad, []);
   });
+  await group('Questions des cours : la bonne réponse change de place', async () => {
+    const at = []; for (const c of p.win.ECO_CLAUDE.chapters) for (const l of c.lessons) { await p.go('claude/lesson/' + c.id + '/' + l.id); await until(() => p.$$('.cl-qitem').length === l.quiz.length); p.$$('.cl-qitem').forEach((it, i) => at.push([...it.querySelectorAll('[data-oi]')].findIndex((b) => +b.dataset.oi === l.quiz[i].a))); }
+    const second = at.filter((x) => x === 1).length / at.length; ok(`leçons Claude, ${at.length} questions : moins de la moitié en deuxième place`, at.length > 60 && second < 0.5 && !at.includes(-1), Math.round(second * 100) + ' %');
+    const q = p.win.ECO_CLAUDE.chapters[0].lessons[0].quiz[0], keep = JSON.stringify(q), mix = p.win.App.mix; if (!ok('App.mix existe', !!mix)) return;
+    const n = q.o.map(() => 0); let bad = 0; for (let i = 0; i < 2000; i++) { const m = mix(q); if (m.o[m.a] !== q.o[q.a] || new Set(m.o).size !== q.o.length || m.why !== q.why) bad++; n[m.a]++; } ok('mélange équitable, bonne réponse suivie', !bad && n.every((x) => x > 1600 / q.o.length), n.join(' ')); eq('question d\'origine intacte', JSON.stringify(q), keep);
+    for (const m of ['trading', 'history']) { const src = await (await fetch(`../js/modules/${m}.js`)).text(); ok(`${m} : questions de cours mélangées`, src.includes('App.mix(') && !src.includes('o: q.o, a: q.a')); }
+  });
   await group('Sauvegarde complète', async () => { p.win.App.store('journal').set('entries', { '2026-01-01': { text: 'é"<ok>' } }); const b = JSON.parse(JSON.stringify(await p.win.App.backup())), before = { ...localStorage }; wipe(); await p.win.App.restore(b); const e = Object.keys(b.data).filter((k) => localStorage.getItem(k) !== before[k]); eq('tout revient à l\'identique', e, []); });
   eq('aucune erreur dans la console', p.errs, []); wipe(); end();
 }

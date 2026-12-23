@@ -84,6 +84,8 @@
   const dayNumber = (d) => { d = d || new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2024, 0, 1)) / 86400000); };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  /** Question à choix { o, a } avec ses choix mélangés : dans les cours, la bonne réponse est presque toujours écrite en deuxième. */
+  const mix = (q) => { const order = shuffle(q.o.map((_, i) => i)); return Object.assign({}, q, { o: order.map((i) => q.o[i]), a: order.indexOf(q.a) }); };
   const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
   const normalize = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
 
@@ -435,7 +437,7 @@
   window.App = {
     registerModule, getModule, get modules() { return modules.slice(); },
     store, on, off, emit, go, route, renderNav, applyTheme, start, bigData, onData, lazyData, need, busy, get dataReady() { return dataOk; },
-    esc, pad, dateKey, frDate, parseKey, dayNumber, uid, shuffle, rand, normalize,
+    esc, pad, dateKey, frDate, parseKey, dayNumber, uid, shuffle, mix, rand, normalize,
     icon, speak, toast, modal, exportAll, importAll, backup, restore, saveBackupFile, persist, storageInfo, ACCENTS, settings,
     data: {},
   };

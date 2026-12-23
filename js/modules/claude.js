@@ -70,7 +70,7 @@
     // Quiz de la leçon
     const qBox = el.querySelector('#cl-q'); let answered = 0;
     qBox.innerHTML = l.quiz.map((q, qi) => `<div class="cl-qitem" data-qi="${qi}"><p class="cl-qtext">${esc(q.q)}</p>
-      ${q.o.map((o, oi) => `<button class="quiz-opt" data-oi="${oi}">${esc(o)}</button>`).join('')}<div class="cl-why hidden"></div></div>`).join('');
+      ${App.shuffle(q.o.map((o, oi) => oi)).map((oi) => `<button class="quiz-opt" data-oi="${oi}">${esc(q.o[oi])}</button>`).join('')}<div class="cl-why hidden"></div></div>`).join('');
     qBox.querySelectorAll('.cl-qitem').forEach((item) => {
       const q = l.quiz[+item.dataset.qi];
       item.querySelectorAll('[data-oi]').forEach((b) => b.onclick = () => {
