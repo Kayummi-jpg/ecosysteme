@@ -52,7 +52,7 @@
     if (!t.done && t.repeat && t.repeat !== 'none') {
       // tâche récurrente : on archive cette occurrence et on reprogramme
       const next = nextDue(t);
-      save(Object.assign({}, t, { due: next, sub: (t.sub || []).map((s) => Object.assign({}, s, { d: false })) }));
+      save(Object.assign({}, t, { due: next, sub: (Array.isArray(t.sub) ? t.sub : []).map((s) => Object.assign({}, s, { d: false })) }));
       const log = Object.assign({}, t, { id: App.uid(), done: true, doneAt: Date.now(), repeat: 'none', fromRepeat: t.id });
       save(log);
       App.toast('Bien joué ! Prochaine fois : ' + App.frDate(App.parseKey(next), { weekday: 'long', day: 'numeric', month: 'short' }));
@@ -135,11 +135,11 @@
   }
   function rowHtml(t, opts) {
     const l = listOf(t.list);
-    const subDone = (t.sub || []).filter((s) => s.d).length;
+    const subDone = (Array.isArray(t.sub) ? t.sub : []).filter((s) => s.d).length;
     return `<div class="tk-row ${t.done ? 'done' : ''}" data-id="${t.id}">
       <button class="tk-check" data-chk="${t.id}" style="--pc:${PRIO[t.prio || 0].c}" aria-label="${t.done ? 'Marquer non faite' : 'Marquer faite'}">${t.done ? App.icon('check', 14) : ''}</button>
       <div class="tk-main"><div class="tk-title">${App.esc(t.title)}</div>
-        <div class="tk-meta">${dueLabel(t)}${t.repeat && t.repeat !== 'none' ? `<span>${App.icon('repeat', 12)}${REP[t.repeat]}</span>` : ''}${(t.sub || []).length ? `<span>${App.icon('list', 12)}${subDone}/${t.sub.length}</span>` : ''}${t.est ? `<span>${App.icon('timer', 12)}${t.est}</span>` : ''}${t.notes ? `<span>${App.icon('text', 12)}</span>` : ''}${!opts || !opts.hideList ? `<span><i class="dot" style="background:${l.color}"></i>${App.esc(l.name)}</span>` : ''}</div></div>
+        <div class="tk-meta">${dueLabel(t)}${t.repeat && t.repeat !== 'none' ? `<span>${App.icon('repeat', 12)}${REP[t.repeat]}</span>` : ''}${(Array.isArray(t.sub) ? t.sub : []).length ? `<span>${App.icon('list', 12)}${subDone}/${t.sub.length}</span>` : ''}${t.est ? `<span>${App.icon('timer', 12)}${t.est}</span>` : ''}${t.notes ? `<span>${App.icon('text', 12)}</span>` : ''}${!opts || !opts.hideList ? `<span><i class="dot" style="background:${l.color}"></i>${App.esc(l.name)}</span>` : ''}</div></div>
     </div>`;
   }
   function bindRows(box, rerender) {

@@ -171,7 +171,7 @@
     let lvl = null, html = '';
     list.forEach((c) => {
       if (c.level !== lvl) { if (lvl) html += '</div>'; lvl = c.level; html += `<div class="card cl-dfz"><div class="card-title">${esc(lvl)}</div>`; }
-      html += `<details class="cl-df ${st[c.id] ? 'done' : ''}"><summary><input type="checkbox" data-d="${c.id}" ${st[c.id] ? 'checked' : ''}><b>${esc(c.title)}</b><span class="small faint">${c.min} min</span></summary>
+      html += `<details class="cl-df ${st[c.id] ? 'done' : ''}"><summary><input type="checkbox" data-d="${c.id}" aria-label="Fait : ${esc(c.title)}" ${st[c.id] ? 'checked' : ''}><b>${esc(c.title)}</b><span class="small faint">${c.min} min</span></summary>
         <div class="cl-df-body"><p>${esc(c.goal)}</p><ol>${c.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><p class="small muted"><b>Réussi si :</b> ${esc(c.check)}</p></div></details>`;
     });
     body.innerHTML = `<p class="muted" style="margin-top:0;max-width:680px">Les leçons ne suffisent pas : ces missions se font <b>dans Claude Code, sur votre ordinateur</b>. Chacune prend quelques minutes et construit un réflexe. Cochez-les au fur et à mesure.</p>

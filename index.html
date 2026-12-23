@@ -33,6 +33,7 @@
   <script src="js/reports.js"></script>
   <!-- Bibliothèques partagées -->
   <script src="js/lib/fsrs.js"></script>
+  <script src="js/lib/vocab.js"></script>
   <!-- Données -->
   <script src="data/words.js"></script>
   <script src="data/words-info.js"></script>
@@ -67,6 +68,7 @@
   <script src="js/modules/focus.js"></script>
   <script src="js/modules/journal.js"></script>
   <script src="js/modules/word.js"></script>
+  <script src="js/modules/vocab.js"></script>
   <script src="js/modules/facts.js"></script>
   <script src="js/modules/geo.js"></script>
   <script src="js/modules/history.js"></script>
@@ -76,6 +78,8 @@
   <script src="js/modules/claude.js"></script>
   <script src="js/modules/mentalmath.js"></script>
   <script src="js/modules/settings.js"></script>
+  <!-- Vocabulaire anglais : 5 Mo, chargés seulement à l'ouverture du module (App.need) -->
+  <script>App.lazyData({ vocab: ['data/vocab-1.js', 'data/vocab-2.js', 'data/vocab-3.js', 'data/vocab-4.js', 'data/vocab-5.js'] });</script>
   <script>App.start();</script>
   <!-- Grandes bases de données : chargées après le premier affichage (voir App.bigData dans js/core.js) -->
   <script>

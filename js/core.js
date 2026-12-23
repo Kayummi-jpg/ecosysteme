@@ -18,6 +18,13 @@
   /* ---------- Stockage local (par module, JSON) ---------- */
   const cache = new Map();
   const kind = (v) => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v === 'object' ? 'object' : 'simple';
+  // Éléments vides (null) d'une liste ou d'un ensemble de fiches : retirés à la lecture, sinon un seul fait planter la page
+  const clean = (v) => {
+    if (v === null || typeof v !== 'object') return v;
+    if (Array.isArray(v)) return v.includes(null) ? v.filter((x) => x !== null) : v;
+    for (const k in v) if (v[k] === null) delete v[k];
+    return v;
+  };
   function store(ns) {
     const k = (key) => PREFIX + ns + ':' + key;
     return {
@@ -27,7 +34,7 @@
           if (raw === null) return fallback;
           const v = JSON.parse(raw);
           // Donnée abîmée (mauvais type) : on repart de la valeur par défaut au lieu de planter
-          return fallback == null || kind(v) === kind(fallback) ? v : fallback;
+          return fallback == null ? v : kind(v) === kind(fallback) ? clean(v) : fallback;
         } catch (e) { return fallback; }
       },
       /** Lecture rapide (sans re-décoder si rien n'a changé) : ne modifiez PAS l'objet renvoyé. */
@@ -379,6 +386,11 @@
     dataOk = true; flush();
     if (current && current.id === 'dashboard' && !touched) route();
   }
+  /* App.lazyData({ groupe: [fichiers] }) : déclarés avant App.start(), chargés seulement quand un module les demande
+     avec App.need(groupe) → Promise<bool>. En cas d'échec (hors-ligne), on peut redemander. */
+  const lazy = {}, asked = {};
+  const lazyData = (list) => { Object.assign(lazy, list); };
+  const need = (g) => asked[g] || (asked[g] = Promise.all((lazy[g] || []).map(script)).then((r) => { const ok = r.length > 0 && r.every(Boolean); if (!ok) delete asked[g]; return ok; }));
   ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, () => { touched = true; }, { once: true, capture: true }));
 
   /* ---------- Retour dans l'app ----------
@@ -422,7 +434,7 @@
 
   window.App = {
     registerModule, getModule, get modules() { return modules.slice(); },
-    store, on, off, emit, go, route, renderNav, applyTheme, start, bigData, onData, busy, get dataReady() { return dataOk; },
+    store, on, off, emit, go, route, renderNav, applyTheme, start, bigData, onData, lazyData, need, busy, get dataReady() { return dataOk; },
     esc, pad, dateKey, frDate, parseKey, dayNumber, uid, shuffle, rand, normalize,
     icon, speak, toast, modal, exportAll, importAll, backup, restore, saveBackupFile, persist, storageInfo, ACCENTS, settings,
     data: {},

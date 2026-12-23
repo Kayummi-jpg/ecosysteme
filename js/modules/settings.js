@@ -39,7 +39,7 @@ App.registerModule({
           <p class="small muted">Cochez pour afficher, flèches pour réordonner.</p>
           <div id="s-dash">${dashMods.map((m, i) => `
             <div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)">
-              <input type="checkbox" data-dash="${m.id}" ${dashHidden.includes(m.id) ? '' : 'checked'}>
+              <input type="checkbox" data-dash="${m.id}" aria-label="Afficher ${App.esc(m.title)} sur l'accueil" ${dashHidden.includes(m.id) ? '' : 'checked'}>
               <span style="color:${m.color}">${App.icon(m.icon, 18)}</span><span>${App.esc(m.title)}</span><span class="spacer"></span>
               <button class="icon-btn" data-up="${i}" aria-label="Monter" ${i === 0 ? 'disabled' : ''}>▲</button>
               <button class="icon-btn" data-down="${i}" aria-label="Descendre" ${i === dashMods.length - 1 ? 'disabled' : ''}>▼</button>
@@ -61,7 +61,7 @@ App.registerModule({
 
         <section class="card stack" id="s-credits">
           <h2>Sources des données</h2>
-          <p class="small muted" style="margin:0">Wikipédia en français (anecdotes, chronologie ; CC BY-SA 4.0) · Wiktionnaire via kaikki.org (sens, prononciations ; CC BY-SA 4.0) · Tatoeba (phrases ; CC BY 2.0 FR) · CFDICT de <a href="https://chine.in" target="_blank" rel="noopener">Chine Informations</a> (CC BY-SA 3.0) · listes HSK de complete-hsk-vocabulary (MIT) · fréquences de mots FrequencyWords / OpenSubtitles (CC BY-SA 4.0) · Wikidata (lieux, personnalités ; CC0) · mledoze/countries (ODbL) · Natural Earth, flagcdn · Coin Metrics (CC BY-NC 4.0) et Banque centrale européenne (prix). Les données ont été triées et raccourcies ; les fichiers dérivés gardent la licence de leur source.</p>
+          <p class="small muted" style="margin:0">Wikipédia en français (anecdotes, chronologie ; CC BY-SA 4.0) · Wiktionnaire via kaikki.org (sens, prononciations ; CC BY-SA 4.0) · Tatoeba (phrases ; CC BY 2.0 FR) · CFDICT de <a href="https://chine.in" target="_blank" rel="noopener">Chine Informations</a> (CC BY-SA 3.0) · listes HSK de complete-hsk-vocabulary (MIT) · définitions anglaises WordNet 3.1 (© Princeton University, licence WordNet) · fréquences de mots FrequencyWords / OpenSubtitles (CC BY-SA 4.0) · Wikidata (lieux, personnalités ; CC0) · mledoze/countries (ODbL) · Natural Earth, flagcdn · Coin Metrics (CC BY-NC 4.0) et Banque centrale européenne (prix). Les données ont été triées et raccourcies ; les fichiers dérivés gardent la licence de leur source.</p>
         </section>
 
         <section class="card stack">
@@ -181,7 +181,7 @@ App.registerModule({
     const drawStorage = async () => {
       const box = el.querySelector('#s-storage'); if (!box) return;
       const info = await App.storageInfo();
-      const last = S.get('lastBackup', 0);
+      const last = +S.get('lastBackup', 0) || 0;
       const days = last ? Math.floor((Date.now() - last) / 86400000) : null;
       const mo = (b) => b == null ? '?' : b < 1e6 ? Math.round(b / 1e3) + ' Ko' : (b / 1e6).toFixed(1).replace('.', ',') + ' Mo';
       const prot = info.persisted

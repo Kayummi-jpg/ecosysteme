@@ -74,7 +74,7 @@ h3 { font-size: 17px; }
 #nav-links a:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
 #nav-links a.active { color: var(--text); font-weight: 600; background: color-mix(in srgb, var(--text) 7%, transparent); }
 #nav-links a.active .ico { color: var(--mc); opacity: 1; }
-#view { flex: 1; margin-left: var(--nav-w); padding: calc(40px + var(--safe-t)) 44px 56px; max-width: 1240px; outline: none; width: 100%; }
+#view { flex: 1; min-width: 0; margin-left: var(--nav-w); padding: calc(40px + var(--safe-t)) 44px 56px; max-width: 1240px; outline: none; width: 100%; }
 
 @media (max-width: 820px) {
   #nav {
@@ -950,3 +950,20 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .tabs button { transition: color .18s, border-color .18s; }
 .grade-bar button, .hb-cell, .tk-check { transition: transform .1s, background .15s; } .grade-bar button:active, .hb-cell:active, .tk-check:active { transform: scale(.93); }
 @media (hover: hover) { .tile:hover { border-color: color-mix(in srgb, var(--mc, var(--text)) 35%, var(--line)); box-shadow: 0 10px 26px -20px color-mix(in srgb, var(--mc, #000) 60%, #000); } }
+
+/* ---------- Vocabulaire anglais ---------- */
+.vc { --mc: #2f5d8a; }
+[data-theme="dark"] .vc { --mc: #7aa7d6; }
+.vc .ex-term { overflow-wrap: anywhere; }
+.vc .ex-term.row { flex-wrap: wrap; }
+.vc-def p { margin: 10px 0 0; }
+.vc-ex { border-left: 3px solid var(--line); padding-left: 12px; font-style: italic; }
+.vc .btn .kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border: 1px solid currentColor; border-radius: 5px; font-size: 11px; margin-right: 8px; opacity: .65; }
+@media (pointer: coarse) { .vc .btn .kbd { display: none; } }
+.vc-chart svg { display: block; width: 100%; height: auto; margin-top: 12px; }
+.vc-parts td:last-child { width: 40%; vertical-align: middle; }
+.vc-row { display: flex; align-items: baseline; gap: 12px; width: 100%; text-align: left; padding: 11px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; }
+.vc-row:hover b { color: var(--accent); }
+.vc-row b { flex: none; min-width: 120px; }
+.vc-row .small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .vc-row b { min-width: 90px; } .vc-filters { grid-template-columns: minmax(0, 1fr); } }
