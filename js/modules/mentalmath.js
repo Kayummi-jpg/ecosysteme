@@ -19,7 +19,8 @@
     'Difficile': { duration: 120, add: { on: true, a1: 10, a2: 999, b1: 10, b2: 999 }, sub: { on: true }, mul: { on: true, a1: 2, a2: 20, b1: 10, b2: 200 }, div: { on: true } },
   };
   const cfg = () => { const c = S.get('config', {}); const out = JSON.parse(JSON.stringify(ZETAMAC));
-    Object.keys(c).forEach((k) => { out[k] = c[k] && typeof c[k] === 'object' ? Object.assign({}, out[k], c[k]) : c[k]; }); return out; };
+    Object.keys(c).forEach((k) => { if (c[k] != null) out[k] = c[k] && typeof c[k] === 'object' ? Object.assign({}, out[k], c[k]) : c[k]; }); return out; };
+  const allGames = () => S.get('games', []).filter((g) => g && g.duration > 0 && Number.isFinite(g.score)); // sans les parties abîmées
   const SYM = { add: '+', sub: '−', mul: '×', div: '÷' };
   const NAME = { add: 'Addition', sub: 'Soustraction', mul: 'Multiplication', div: 'Division' };
   const R = App.rand;
@@ -182,7 +183,7 @@
 
   function renderSetup(body) {
     const c = cfg();
-    const games = S.get('games', []);
+    const games = allGames();
     const best = games.filter((g) => g.duration === c.duration).reduce((m, g) => Math.max(m, g.score), 0);
     const rangeInputs = (op) => `<div class="ranges">(<input type="number" data-r="${op}.a1" value="${c[op].a1}"> à <input type="number" data-r="${op}.a2" value="${c[op].a2}">) ${SYM[op]} (<input type="number" data-r="${op}.b1" value="${c[op].b1}"> à <input type="number" data-r="${op}.b2" value="${c[op].b2}">)</div>`;
     body.innerHTML = `
@@ -222,7 +223,7 @@
       onEnd: ({ score, log }) => {
         const perOp = {};
         log.forEach((l) => { const p = perOp[l.op] = perOp[l.op] || { n: 0, ms: 0 }; p.n++; p.ms += l.ms; });
-        const games = S.get('games', []);
+        const games = allGames();
         const prevBest = games.filter((g) => g.duration === c.duration).reduce((m, g) => Math.max(m, g.score), 0);
         games.push({ date: new Date().toISOString(), score, duration: c.duration, perOp, preset: JSON.stringify(c) === JSON.stringify(ZETAMAC) ? 'zetamac' : 'custom' });
         S.set('games', games.slice(-500));
@@ -282,7 +283,7 @@
   }
 
   function renderStats(body) {
-    const games = S.get('games', []);
+    const games = allGames();
     if (!games.length) { body.innerHTML = '<div class="card empty">Aucune partie pour l\'instant. Lancez-vous !</div>'; return; }
     const durations = [...new Set(games.map((g) => g.duration))].sort((a, b) => a - b);
     let d = S.get('statsDuration', durations.includes(120) ? 120 : durations[0]);
@@ -319,14 +320,14 @@
     render,
     destroy() { clearInterval(timer); },
     widget(el) {
-      const games = S.get('games', []).filter((g) => g.duration === 120);
+      const games = allGames().filter((g) => g.duration === 120);
       const best = games.reduce((m, g) => Math.max(m, g.score), 0);
       el.innerHTML = `<div class="stats"><div class="stat"><b>${best || '—'}</b><span>record 2 min</span></div><div class="stat"><b>${games.length ? games[games.length - 1].score : '—'}</b><span>dernière partie</span></div></div>
         <div class="curve-wrap" style="margin:10px 0">${games.length > 1 ? lineChart(games.slice(-12).map((g) => g.score)) : '<div class="small muted">Votre courbe apparaîtra ici.</div>'}</div>
         <a class="btn primary sm" href="#/math/play">${App.icon('zap', 14)}Jouer</a> <a class="btn sm" href="#/math/tech">Techniques</a>`;
     },
     widgetData() {
-      const games = S.get('games', []).filter((g) => g.duration === 120);
+      const games = allGames().filter((g) => g.duration === 120);
       return { best: games.reduce((m, g) => Math.max(m, g.score), 0), last: games.length ? games[games.length - 1].score : null };
     },
   });

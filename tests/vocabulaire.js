@@ -7,8 +7,8 @@ if (safe()) {
   const term = () => p.$('.lesson-box .ex-term')?.childNodes[0].textContent.trim();
 
   await group('Liste de mots', () => {
-    const words = new Set(), bad = []; for (let r = 0; r < N; r++) { const e = A().entry(r); words.add(e.w); if (!/^[a-z][a-z' .-]*$/.test(e.w) || !'nvar'.includes(e.pos) || !e.pos || !/^\d\d$/.test(e.lex) || e.def.length < 3) bad.push(e.w); }
-    ok('plus de 45 000 mots', N > 45000, String(N)); eq('aucun doublon', words.size, N); eq('lignes bien formées', bad.slice(0, 10), []);
+    const words = new Set(), bad = [], noEx = []; for (let r = 0; r < N; r++) { const e = A().entry(r); words.add(e.w); if (!/^[a-z][a-z' .-]*$/.test(e.w) || !'nvar'.includes(e.pos) || !e.pos || !/^\d\d$/.test(e.lex) || e.def.length < 3) bad.push(e.w); if (!/^["'A-Z0-9].*[.!?]["')]*$/.test(e.ex)) noEx.push(e.w); }
+    ok('plus de 45 000 mots', N > 45000, String(N)); eq('aucun doublon', words.size, N); eq('lignes bien formées', bad.slice(0, 10), []); eq('chaque mot a une phrase d\'exemple complète', noEx.slice(0, 10), []);
     eq('« constructor » n\'est pas pris pour une carte', [A().find('constructor')?.w, A().find('absent-xyz')], ['constructor', null]);
   });
   await group('Questions du test : une seule bonne réponse', () => {

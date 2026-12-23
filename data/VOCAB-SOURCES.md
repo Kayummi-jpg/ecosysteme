@@ -4,9 +4,10 @@ Les fichiers `data/vocab-1.js` à `vocab-5.js` contiennent 49 663 mots anglais, 
 
 | Donnée | Source | Licence |
 |---|---|---|
-| Mots, nature, domaine, définitions, synonymes, environ 13 500 exemples | WordNet 3.1, université de Princeton | Licence WordNet (ci-dessous) |
+| Mots, nature, domaine, définitions, synonymes, une partie des exemples | WordNet 3.1, université de Princeton | Licence WordNet (ci-dessous) |
 | Ordre de fréquence | FrequencyWords 2018 (sous-titres OpenSubtitles), Hermit Dave | CC BY-SA 4.0 |
-| environ 18 100 phrases d'exemple | Tatoeba, export officiel téléchargé le 23 décembre 2026 | CC BY 2.0 FR |
+| une autre partie des exemples | Tatoeba, export officiel téléchargé le 23 décembre 2026 | CC BY 2.0 FR |
+| 38 776 phrases d'exemple | Écrites par Claude pour ce projet, le 23 décembre 2026 | aucune restriction |
 
 Traductions françaises : reprises de la base du « Mot du jour » quand le mot y figure.
 Les fichiers dérivés du classement par fréquence sont partagés sous CC BY-SA 4.0.
@@ -22,8 +23,12 @@ gardée par mot : celle de la nature et du sens les plus courants selon WordNet.
 (« the », « with »), participes en -ed, doubles orthographes en -ise/-our, termes injurieux ou sexuels, mots vus moins de deux fois.
 Les dérivés (« kind », « kindness », « kindly ») comptent chacun pour un mot, comme dans WordNet.
 
-Limites connues : environ 36 % des mots n'ont pas d'exemple, surtout au-delà du rang 30 000 ; le sens retenu n'est pas toujours
-le plus parlant ; les phrases de Tatoeba sont écrites par des bénévoles et peuvent employer le mot dans un autre sens.
+Chaque mot a une phrase d'exemple : 18 103 manquaient et ont été écrites ; 20 673 fragments ou phrases mal adaptées ont été remplacés ;
+10 887 exemples de WordNet et de Tatoeba ont été gardés. Un programme a contrôlé les 49 663 lignes (phrase présente, mot présent dans la phrase,
+autres champs inchangés).
+
+Limites connues : les définitions sont en anglais ; le sens retenu n'est pas toujours le plus parlant ; les phrases n'ont pas été relues
+par un anglophone, et une phrase de Tatoeba peut employer le mot dans un autre sens. Environ 230 phrases servent à deux ou trois mots.
 Le bouton « Signaler » de chaque fiche garde la trace de ces cas.
 
 ## Licence de WordNet
