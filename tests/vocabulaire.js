@@ -13,6 +13,8 @@ if (safe()) {
   });
   await group('Questions du test : une seule bonne réponse', () => {
     const bad = []; let n = 0; for (let r = 3; r < N; r += 37) { const o = A().options(r), e = A().entry(r); n++; if (o.length !== 4 || o.filter((x) => x.ok).length !== 1 || new Set(o.map((x) => x.t)).size !== 4 || o.some((x) => !x.ok && e.syn.some((s) => A().find(s) && A().mask(A().find(s).def, s) === x.t))) bad.push(e.w); if (JSON.stringify(o) !== JSON.stringify(A().options(r))) bad.push(e.w + ' instable'); }
+    const poor = [], leak = []; let m = 0; for (let r = 5; r < N; r += 23) { const e = A().entry(r), t = A().options(r).find((x) => x.ok).t; m++; if (!(t.match(/[a-z]{3,}/gi) || []).some((x) => !/^(the|and|manner|way|with|for|relating)$/i.test(x))) poor.push(e.w); if (new RegExp('\\b' + e.w.replace(/[^a-z]/g, '.') + '\\b', 'i').test(t)) leak.push(e.w); }
+    ok(`${m} définitions assez claires pour répondre`, poor.length / m < 0.002, `${poor.length} : ${poor.slice(0, 8).join(', ')}`); eq('aucune ne contient le mot', leak, []); const g = A().gloss(A().find('explicitly')); ok('« in an explicit manner » est complété', g.length > 30, g);
     eq(`${n} questions vérifiées`, bad, []); const pos = [0, 0, 0, 0]; for (let r = 0; r < 4000; r++) pos[A().options(r).findIndex((x) => x.ok)]++; ok('la bonne réponse est aussi souvent à chaque place', pos.every((x) => x > 850 && x < 1150), pos.join(' '));
     eq('le mot est caché dans sa définition', A().mask('in an amusing manner; amusingly', 'amusingly'), 'in an ____ manner; ____');
   });

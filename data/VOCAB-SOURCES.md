@@ -1,12 +1,12 @@
 # Sources du module « Vocabulaire anglais »
 
-Les fichiers `data/vocab-1.js` à `vocab-5.js` contiennent 49 421 mots anglais, du plus courant au plus rare.
+Les fichiers `data/vocab-1.js` à `vocab-5.js` contiennent 49 663 mots anglais, du plus courant au plus rare.
 
 | Donnée | Source | Licence |
 |---|---|---|
-| Mots, nature, domaine, définitions, synonymes, 13 444 exemples | WordNet 3.1, université de Princeton | Licence WordNet (ci-dessous) |
+| Mots, nature, domaine, définitions, synonymes, environ 13 500 exemples | WordNet 3.1, université de Princeton | Licence WordNet (ci-dessous) |
 | Ordre de fréquence | FrequencyWords 2018 (sous-titres OpenSubtitles), Hermit Dave | CC BY-SA 4.0 |
-| 17 957 phrases d'exemple | Tatoeba, export officiel téléchargé le 23 décembre 2026 | CC BY 2.0 FR |
+| environ 18 100 phrases d'exemple | Tatoeba, export officiel téléchargé le 23 décembre 2026 | CC BY 2.0 FR |
 
 Traductions françaises : reprises de la base du « Mot du jour » quand le mot y figure.
 Les fichiers dérivés du classement par fréquence sont partagés sous CC BY-SA 4.0.

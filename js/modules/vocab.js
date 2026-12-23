@@ -177,7 +177,7 @@
     /* À partir de six jours d'intervalle : du sens vers le mot, à écrire (vocabulaire actif) */
     const typed = (it, e, c) => {
       it.typed = true; const t0 = Date.now(), f = french(e.w);
-      frame(`<div class="ex-prompt">Écrivez le mot anglais</div><div class="ex-term ex-term-sm" lang="en">${esc(mask(e.def, e.w))}</div>${f ? `<p>${esc(f.fr)}</p>` : ''}
+      frame(`<div class="ex-prompt">Écrivez le mot anglais</div><div class="ex-term ex-term-sm" lang="en">${esc(gloss(e) || mask(e.def, e.w))}</div>${f ? `<p>${esc(f.fr)}</p>` : ''}
         ${e.ex && mask(e.ex, e.w) !== e.ex ? `<p class="vc-ex" lang="en">${esc(mask(e.ex, e.w))}</p>` : ''}<p class="small muted">${POS[e.pos] || ''} · commence par « ${esc(e.w[0])} » · ${e.w.length} lettres</p>
         <input type="text" id="v-in" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Votre réponse" placeholder="Votre réponse">
         <p class="small" id="v-hint" role="status"></p><div class="row"><button class="btn ghost" id="v-dunno">Je ne sais pas</button><span class="spacer"></span><button class="btn primary" id="v-ok">Vérifier</button></div>`);
@@ -207,14 +207,23 @@
   const span = (d) => d < 31 ? d + ' j' : d < 365 ? Math.round(d / 30) + ' mois' : (d / 365).toFixed(1).replace('.', ',') + ' an' + (d >= 730 ? 's' : '');
 
   /* ---------- Test de niveau ---------- */
+  const EMPTY = new Set('a an the of or to in and with by for on as is be being relating manner way state quality quantity act used someone something that which who from it at not having without'.split(' '));
+  const rich = (t) => (t.toLowerCase().match(/[a-z]+/g) || []).filter((x) => !EMPTY.has(x)).length >= 2;
+  /** Définition montrée dans le test. « in an explicit manner » ne dit plus rien une fois le mot caché : on prend alors
+      la définition du mot de base, puis les synonymes. Rend '' si rien n'est assez clair. */
+  function gloss(e) {
+    const t = mask(e.def, e.w); if (rich(t)) return t;
+    for (const x of e.def.toLowerCase().match(/[a-z]{4,}/g) || []) { if (EMPTY.has(x) || x === e.w || mask(x, e.w) === x) continue; const b = find(x), d = b && mask(b.def, e.w); if (d && rich(d)) return t.replace(/\s*____/, ' … ').replace(/\s+/g, ' ') + ' (' + d + ')'; }
+    const s = e.syn.filter((x) => mask(x, e.w) === x); return s.length ? s.join(', ') : '';
+  }
   /** Quatre définitions, toujours les mêmes pour un mot donné : recharger la page ne donne pas d'indice. */
   function options(r) {
     const e = entry(r); let seed = (r * 2654435761) >>> 0; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-    const out = [{ ok: true, t: mask(e.def, e.w) }], syn = new Set(e.syn.concat(e.w));
+    const out = [{ ok: true, t: gloss(e) || mask(e.def, e.w) }], syn = new Set(e.syn.concat(e.w));
     for (let i = 0; i < 4000 && out.length < 4; i++) {
       const x = Math.min(LINES.length - 1, Math.max(0, r + Math.round((rnd() - 0.5) * 4000))), o = entry(x);
       if (x === r || (o.pos !== e.pos && i < 3000) || syn.has(o.w) || o.syn.some((s) => syn.has(s))) continue;
-      const t = mask(o.def, o.w); if (out.every((y) => y.t !== t)) { out.push({ ok: false, t }); o.syn.concat(o.w).forEach((s) => syn.add(s)); }
+      const t = gloss(o); if (t && out.every((y) => y.t !== t)) { out.push({ ok: false, t }); o.syn.concat(o.w).forEach((s) => syn.add(s)); }
     }
     for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
     return out;
@@ -364,5 +373,5 @@
     },
     widgetData() { const c = counts(), t = lastTest(); return { due: c.due, learnedToday: logOf(date()).n, estimate: t ? t.est : null }; },
   });
-  App.vocab = { ready, entry, find, options, mask, pickNew, buildQueue, counts, getRun, startRank, size: () => LINES ? LINES.length : 0 }; // utilisé par tests/
+  App.vocab = { ready, entry, find, options, mask, gloss, pickNew, buildQueue, counts, getRun, startRank, size: () => LINES ? LINES.length : 0 }; // utilisé par tests/
 })();

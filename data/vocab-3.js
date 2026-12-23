@@ -1,6 +1,29 @@
-/* Vocabulaire anglais, partie 3 sur 5 : rangs 19769 à 29652, du plus courant au plus rare.
+/* Vocabulaire anglais, partie 3 sur 5 : rangs 19866 à 29797, du plus courant au plus rare.
    mot|nature|domaine WordNet|définition|exemple|synonymes. Sources et licences : data/VOCAB-SOURCES.md. Ne pas modifier à la main. */
-(window.ECO_VOCAB = window.ECO_VOCAB || [])[2] = `crazily|r|02|in an insane manner|he behaves crazily when he is off his medication|insanely, dementedly, madly
+(window.ECO_VOCAB = window.ECO_VOCAB || [])[2] = `everyman|n|18|the ordinary person||
+glassy|a|00|resembling glass in smoothness and shininess and slickness|the glassy surface of the lake|
+grabber|n|18|an unpleasant person who grabs inconsiderately||
+groomsman|n|18|a male attendant of the bridegroom at a wedding||
+heckler|n|18|someone who tries to embarrass you with gibes and questions and objections|The hecklers were escorted from the venue by security officials.|badgerer
+kerb|n|06|an edge between a sidewalk and a roadway consisting of a line of curbstones (usually forming part of a gutter)|Raised kerbs at bus stops should be mandatory.|curb, curbing
+lanyard|n|06|a cord with an attached hook that is used to fire certain types of cannon|I will buy a lanyard to carry my phone, so I don't lose it.|laniard
+lateness|n|07|quality of coming late or later in time|The company has hard and fast rules against lateness.|
+legless|a|00|not having legs|a legless man in a wheelchair|
+northeastern|a|00|situated in or oriented toward the northeast|Red-crowned parrots are native to northeastern Mexico.|northeasterly, northeast
+olfactory|a|01|of or relating to olfaction|Today we're going to learn about the olfactory system.|olfactive
+overextend|v|34|strain excessively|He overextended himself when he accepted the additional assignment|overstrain
+pert|a|00|characterized by a lightly pert and exuberant quality|The model had a pert bottom and slender legs.|impertinent, irreverent, saucy
+repentant|a|00|feeling or expressing remorse for misdeeds||penitent
+skittle|n|06|a bowling pin of the type used in playing ninepins or (in England) skittles|He only managed to bowl down one skittle out of nine.|ninepin, skittle pin
+unseal|v|35|break the seal of|He unsealed the letter|
+elate|v|37|fill with high spirits; fill with optimism|I was elated, ecstatic and extremely surprised that we were successful.|lift up, uplift, pick up
+hostilities|n|04|fighting; acts of overt warfare|the outbreak of hostilities|belligerency
+adoring|a|00|showing adoration|John's adoring fans were nowhere to be seen.|worshipful
+baffling|a|00|making great mental demands; hard to comprehend or solve or believe|a baffling problem|elusive, knotty, problematic
+blither|v|32|to talk foolishly|Above all, don't buy anything from him: he's a blithering swindler.|babble, blather, smatter
+cock-a-doodle-doo|n|11|an imitation of the crow of a cock||
+contracting|n|04|becoming infected|the contracting of a serious illness can be financially catastrophic|catching
+crazily|r|02|in an insane manner|he behaves crazily when he is off his medication|insanely, dementedly, madly
 defeatist|n|18|someone who is resigned to defeat without offering positive suggestions|You can't fight such a defeatist approach.|negativist
 diction|n|10|the articulation of speech regarded from the point of view of its intelligibility to the audience|Informal diction is always full of mystery and surrealism.|enunciation
 fado|n|10|a sad Portuguese folksong|There are many people who like fado.|
@@ -108,6 +131,7 @@ megaton|n|23|a measure of explosive power (of an atomic weapon) equal to that of
 migratory|a|00|used of animals that move seasonally|migratory birds|
 monastic|a|00|of communal life sequestered from the world under religious vows|The monastic life is no life for me.|cloistered, cloistral, conventual
 nonfat|a|00|without fat or fat solids|nonfat or fat-free milk|fat-free, fatless
+objectionable|a|00|causing disapproval or protest|a vulgar and objectionable person|obnoxious
 off-guard|a|00|not prepared or vigilant|caught in an off-guard moment|napping, off guard, off one's guard
 ornamental|n|20|any plant grown for its beauty or ornamental value|Some Africans wear ornamental scars to identify their tribes.|
 ornate|a|00|marked by elaborate rhetoric and elaborated with decorative details|ornate rhetoric taught out of the rule of Plato|flowery
@@ -134,6 +158,7 @@ clapper|n|18|someone who applauds||applauder
 currant|n|13|any of several tart red or black berries used primarily for jellies and jams|I bought a bottle of black currant syrup today.|
 decathlon|n|11|an athletic contest consisting of ten different events|If you participate in a decathlon you'll be throwing a discus at some point.|
 demotion|n|04|act of lowering in rank or position|He's quite philosophical about his demotion.|
+detestable|a|00|offensive to the mind|And therefore the Lord slew him, because he did a detestable thing.|abhorrent, obscene, repugnant
 doubter|n|18|someone who habitually doubts accepted beliefs|I'm a big doubter.|skeptic, sceptic
 gratis|a|00|costing nothing|It would be ideal if the WiFi were gratis.|complimentary, costless, free
 introductory|a|00|serving to open or begin|began the slide show with some introductory remarks|
@@ -253,6 +278,7 @@ ovum|n|08|the female reproductive cell; the female gamete|Pregnancy only happens
 passkey|n|06|key that secures entrance everywhere||passe-partout, master key, master
 pyromaniac|n|18|a person with a mania for setting things on fire||
 sniveling|n|04|whining in a tearful manner||snivel
+throwaway|n|18|(sometimes offensive) a homeless boy who has been abandoned and roams the streets||street arab, gamin
 trine|n|23|the cardinal number that is the sum of one and one and one||three, 3, trio
 two-step|n|04|a ballroom dance in duple meter; marked by sliding steps|Verification of the data is a two-step process.|
 uniformed|a|00|dressed in a uniform|uniformed policemen lined the President's route|
@@ -495,6 +521,7 @@ muslin|n|06|plain-woven cotton fabric|Velvet and muslin are two very different t
 peerless|a|00|eminent beyond or above comparison|a peerless scholar|matchless, nonpareil, one
 pervasive|a|00|spreading or spread throughout|the pervasive odor of garlic|permeant, permeating, permeative
 philander|v|41|have amorous affairs; of men|She's in total denial about her husband's philandering.|womanize, womanise
+philanderer|n|18|a man who likes many women and has short sexual relationships with them||womanizer, womaniser
 podiatrist|n|18|a specialist in care for the feet||chiropodist, foot doctor
 recalculate|v|31|calculate anew|The costs had to be recalculated|
 sexless|a|00|having no or imperfectly developed or nonfunctional sex organs||neuter
@@ -702,6 +729,7 @@ fealty|n|07|the loyalty that citizens owe to their country (or subjects to their
 fervently|r|02|with passionate fervor|both those for and against are fervently convinced they speak for the great majority of the people|fierily, fervidly
 foist|v|32|to force onto another|He foisted his work on me|
 foodstuff|n|06|(usually plural) consumer goods sold by a grocer|We decided to branch out into selling some foodstuffs.|grocery
+fullback|n|18|(football) the running back who plays the fullback position on the offensive team|The fullback was expelled from the match.|
 germinate|v|30|produce buds, branches, or germinate|Please, explain to me how to germinate Lophophora seeds.|shoot, spud, pullulate
 griddle|n|06|cooking utensil consisting of a flat heated surface (as on top of a stove) on which food is cooked|Teflon griddles are nearly unusable.|
 itinerant|n|18|a laborer who moves from place to place as demanded by employment|itinerant traders|gypsy, gipsy
@@ -716,6 +744,7 @@ watermark|n|15|a line marking the level reached by a body of water|The company h
 well-rounded|a|00|many-sided|a well-rounded curriculum|all-around, all-round
 curdle|v|30|turn into curds|curdled milk|clabber, clot
 jabbering|n|10|rapid and indistinct speech|He spent the entire meeting jabbering about himself.|jabber, gabble
+abhorrent|a|00|offensive to the mind|an abhorrent deed|detestable, obscene, repugnant
 bedpost|n|06|any of 4 vertical supports at the corners of a bedstead|You're just another notch in my bedpost.|
 brainchild|n|06|a product of your creative thinking and work|after years of work his brainchild was a tangible reality|inspiration
 crystallize|v|30|cause to take on a definite and clear shape|He tried to crystallize his thoughts|crystallise, crystalise, crystalize
@@ -902,6 +931,7 @@ indomitable|a|00|impossible to subdue|One village of indomitable Gauls still res
 mummification|n|26|a condition resembling that of a mummy|bureaucratic mummification in red tape|
 nightdress|n|06|lingerie consisting of a loose dress designed to be worn in bed by women|She was only wearing her nightdress when the roundup happened.|nightgown, gown, nightie
 offal|n|13|viscera and trimmings of a butchered animal often considered inedible by humans||
+outrageously|r|02|in a very offensive manner|he behaved outrageously|
 overheating|n|22|excessive heating|Clean the laptop's vents regularly to prevent overheating.|
 paschal|a|01|of or relating to Passover or Easter|paschal lamb|
 pear-shaped|a|00|having a round shape tapered at one end|Whatever he tries, it all goes pear-shaped.|
@@ -1196,6 +1226,7 @@ titter|v|29|laugh nervously|She gave a titter when his toupee fell sideways.|gig
 aggressiveness|n|07|the quality of being bold and enterprising|He has none of his father's aggressiveness.|
 antiviral|n|06|any drug that destroys viruses|What are some foods with antiviral properties?|antiviral agent, antiviral drug
 bast|n|20|strong woody fibers obtained especially from the phloem of from various plants||bast fiber
+bawdy|a|00|humorously vulgar|bawdy songs|off-color, ribald
 canker|n|26|a fungal disease of woody plants that causes localized damage to the bark|My canker hurts, so I can't really eat.|
 censored|a|00|suppressed or subject to censorship|the censored press in some countries|
 civics|n|09|the social science of municipal affairs|This is my civics teacher.|
@@ -1493,7 +1524,9 @@ infirmity|n|26|the state of being weak in health or body (especially from old ag
 invertebrate|n|05|any animal lacking a backbone or notochord; the term is not used as a scientific classification|Insects are the only invertebrates that can fly.|
 kleptomaniac|n|18|someone with an irrational urge to steal in the absence of an economic motive|The kleptomaniac struggled with the protuberant loot.|
 madcap|n|18|a reckless impetuous irresponsible person||daredevil, hothead, swashbuckler
+meddlesome|a|00|intrusive in a meddling or offensive manner|She's a meddlesome old gossip.|interfering, meddling, officious
 mind-set|n|09|a habitual or characteristic mental attitude that determines how you will interpret and respond to situations|That's the mind-set of a previous time. The current generation doesn't think that way.|mentality, outlook, mindset
+predilection|n|09|a predisposition in favor of something|a predilection for expensive cars|preference, orientation
 preventative|n|06|remedy that prevents or slows the course of an illness or disease|the doctor recommended several preventatives|preventive, prophylactic
 pussyfoot|v|38|to go stealthily or furtively|He is pussyfooting around on our marriage.|sneak, mouse, creep
 reawaken|v|29|awaken once again|The spirit of the demon reawakens.|
@@ -1765,7 +1798,7 @@ resounding|a|00|characterized by resonance|Capricorns are overly concerned with 
 unsheathe|v|35|draw from a sheath or scabbard|the knight unsheathed his sword|
 aglow|a|00|softly bright or radiant|a house aglow with lights|lambent, lucent, luminous
 alerting|n|26|a state of readiness to respond|alerting was indicated by the desynchronization of the EEG|alertness
-asexual|a|00|not having or involving sex|an asexual spore|nonsexual
+asexual|a|00|not having or involving sex|Adam had been asexual until he ate an apple.|nonsexual
 asphyxia|n|26|a condition in which insufficient or no oxygen and carbon dioxide are exchanged on a ventilatory basis; caused by choking or drowning or electric shock or poison gas||
 belly-up|a|00|financially ruined|the company went belly-up|bankrupt
 betide|v|30|become of; happen to|Woe betide the child who speaks correct English; he will be the laughing-stock of his classmates.|befall, bechance
@@ -1856,6 +1889,7 @@ natter|v|32|talk socially without exchanging too much information|She's still na
 patently|r|02|unmistakably ('plain' is often used informally for 'plainly')|it is all patently nonsense|obviously, evidently, manifestly
 pinecone|n|20|the seed-producing cone of a pine tree|There was a pile of pinecones under the tree.|
 praline|n|13|cookie-sized candy made of brown sugar and butter and pecans||
+prideful|a|00|having or showing arrogant superiority to and disdain of those one views as unworthy|walked with a prideful swagger|disdainful, haughty, imperious
 prig|n|18|a person regarded as arrogant and annoying|If you often think of yourself as a saint, you may simply be a prig.|snob, snot, snoot
 punctuate|v|30|insert punctuation marks into|The old man's narrative was punctuated by coughs.|mark
 rapier|n|06|a straight sword with a narrow blade and two edges|The girl took the rapier and hid it.|tuck
@@ -1977,6 +2011,7 @@ friendliness|n|12|a feeling of liking for another person; enjoyment in their com
 inheritor|n|18|a person who is entitled by law or by the terms of a will to inherit the estate of another|Being an only child, he was the sole inheritor.|heir, heritor
 inroad|n|04|an encroachment or intrusion|they made inroads in the United States market|
 jubilation|n|12|a feeling of extreme joy|Great jubilation is often followed by bitter disappointment.|exultation, jubilance, jubilancy
+lechery|n|04|unrestrained indulgence in sexual activity||
 maleficent|a|00|harmful or evil in intent or effect||
 outfield|n|06|the area of a baseball playing field beyond the lines connecting the bases|The ball bounced off the bat and flew into the outfield.|
 patrician|n|18|a person of refined upbringing and manners||
@@ -2469,6 +2504,7 @@ exporter|n|18|a businessperson who transports goods abroad (for sale)|Is Kazakhs
 ferociously|r|02|in a physically fierce manner|silence broken by dogs barking ferociously|fiercely
 fibrillation|n|26|muscular twitching involving individual muscle fibers acting without coordination|I suffer from heart fibrillation.|
 forswear|v|32|formally reject or disavow a formerly held belief, usually under pressure||abjure, recant, retract
+halitosis|n|27|offensive breath||
 heliport|n|06|an airport for helicopters||
 immutable|a|00|not subject or susceptible to change or variation in form or quality or nature|the view of that time was that all species were immutable, created by God|changeless
 incontrovertible|a|00|impossible to deny or disprove|incontrovertible proof of the defendant's innocence|irrefutable, positive
@@ -2491,8 +2527,10 @@ roping|n|04|capturing cattle or horses with a lasso||
 rosebush|n|20|any of many shrubs of the genus Rosa that bear roses|Rosebushes have a lot of thorns.|rose
 scupper|v|33|wait in hiding to attack||ambush, bushwhack, waylay
 sharecropper|n|18|small farmers and tenants||cropper, sharecrop farmer
+tripper|n|18|(slang) someone who has taken a psychedelic drug and is undergoing hallucinations|Few of the trippers called in at the ghost town of New York.|
 twiggy|a|00|thin as a twig||twiglike
 aesthetics|n|09|(art) the branch of philosophy dealing with beauty and taste (emphasizing the evaluative criteria that are applied to art)|traditional aesthetics assumed the existence of universal and timeless criteria of artistic value|esthetics
+aspersion|n|10|a disparaging remark|I'm casting aspersions on his competency as a statistician.|slur
 aviary|n|06|a building where birds are kept|Public aviaries are often found in parks and zoological gardens.|bird sanctuary, volary
 bloodletting|n|04|formerly used as a treatment to reduce excess blood (one of the four humors of medieval medicine)|The doctor recommended frequent bloodletting.|
 brinjal|n|20|hairy upright herb native to southeastern Asia but widely cultivated for its large glossy edible fruit commonly used as a vegetable||eggplant, aubergine, eggplant bush
@@ -2553,7 +2591,6 @@ carcinoma|n|26|any malignant tumor derived from epithelial tissue; one of the fo
 catharsis|n|04|(psychoanalysis) purging of emotional tensions|Aristotle said that the point of art was to achieve catharsis.|katharsis, abreaction
 citizenry|n|14|the body of citizens of a state or country|The revolt was led by the southern citizenry.|people
 conjugate|n|27|a mixture of two partially miscible liquids A and B produces two conjugate solutions: one of A in B and another of B in A|Knowing how to conjugate verbs is an absolute necessity.|conjugate solution
-consummated|a|00|brought to completion|a consummated transaction|
 craniotomy|n|04|a surgical opening through the skull||
 decayed|a|00|damaged by decay; hence unsound and useless|a decayed foundation|rotten, rotted
 divest|v|40|take away possessions from someone|The company plans to divest its non-core assets.|deprive, strip
@@ -2975,7 +3012,7 @@ barbell|n|06|a bar to which heavy discs are attached at each end; used in weight
 blow-dry|v|30|dry hair with a hair dryer|How long do you blow-dry your hair?|
 boatyard|n|06|a place where boats are built or maintained or stored|Her dad took his rowing boat to the boatyard to be mended.|
 can-do|a|00|marked by a willingness to tackle a job and get it done|a can-do kind of person|
-candied|a|00|encrusted with sugar or syrup|candied grapefruit peel|sugar-coated
+candied|a|00|encrusted with sugar or syrup|I love candied chestnuts, but they're very sweet.|sugar-coated
 ceaselessly|r|02|with unflagging resolve|dance inspires him ceaselessly to strive higher and higher toward the shining pinnacle of perfection that is the goal of every artiste|endlessly, incessantly, unceasingly
 chirrup|n|11|a series of chirps|For an hour or more that evening I listened to his monotonous chirrup.|twitter
 climactic|a|00|consisting of or causing a climax|a climactic development|
@@ -3252,11 +3289,12 @@ esprit|n|07|liveliness of mind or spirit|This cuisine is seasoned to evoke the e
 ever-present|a|00|being always present|He moves like a shadow, unnoticed but ever-present.|
 exemplar|n|09|something to be imitated|an exemplar of success|example, model, good example
 flowerbed|n|06|a bed in which flowers are growing|He bent over to see insects in the flowerbed.|flower bed, bed of flowers
-gang-rape|v|41|rape (someone) successively with several attackers|The prisoner was gang-raped|
+gang-rape|v|41|rape (someone) successively with several attackers||
 gyrate|v|38|to wind or move in a spiral course|the young people gyrated on the dance floor|spiral, coil
 housebroken|a|00|(of pets) trained to urinate and defecate outside or in a special place|housebroken pets|house-trained
 humanism|n|09|the doctrine that people's duty is to promote human welfare|The poet always takes account of humanism before everything.|humanitarianism
 husbandry|n|04|the practice of cultivating the land or raising stock|Agriculture, crafts, animal husbandry and fishery are the main traditional sources of income.|farming, agriculture
+imperious|a|00|having or showing arrogant superiority to and disdain of those one views as unworthy||disdainful, haughty, lordly
 importation|n|04|the commercial activity of buying and bringing in goods from a foreign country|Japan has considerably increased its importation of manufactured goods.|importing
 ingrown|a|00|growing abnormally into the flesh|an ingrown toenail|ingrowing
 inimitable|a|00|defying imitation; matchless|an inimitable style|
@@ -3339,9 +3377,11 @@ cottonmouth|n|05|venomous semiaquatic snake of swamps in southern United States|
 cottonwood|n|20|any of several North American trees of the genus Populus having a tuft of cottony hairs on the seed||
 desensitize|v|39|cause not to be sensitive|The war desensitized many soldiers|desensitise
 detract|v|30|take away a part from; diminish|His bad manners detract from his good character|take away
+detractor|n|18|one who disparages or belittles the worth of something|For a writer there is no dearth of detractors.|disparager, depreciator, knocker
 digoxin|n|06|digitalis preparation (trade name Lanoxin) used to treat congestive heart failure or cardiac arrhythmia; helps the heart beat more forcefully||
 finagle|v|41|achieve something by means of trickery or devious methods||wangle, manage
 fluctuating|a|00|having unpredictable ups and downs|fluctuating prices|
+fugly|a|00|(slang) extremely ugly||
 headscarf|n|06|a kerchief worn over the head and tied under the chin|She doesn't feel comfortable wearing a headscarf.|
 herbicide|n|27|a chemical agent that destroys plants or inhibits their growth|What fertilizers, pesticides and herbicides do you use?|weedkiller, weed killer
 inheriting|a|00|having the legal right to inherit|Because of large family sizes, children are inheriting smaller and smaller parcels of land.|
@@ -3530,6 +3570,7 @@ dishwater|n|27|water in which dishes and cooking utensils are washed|The lecture
 double-team|v|33|cover with two defensive players||
 doughy|a|00|having the consistency of dough because of insufficient leavening or improper cooking|the cake fell; it's a doughy mess|soggy
 expat|n|18|a person who is voluntarily absent from home or country|American expatriates|exile, expatriate
+fetid|a|00|offensively malodorous|The fetid smell came from the dead rat in the corner.|foetid, foul, foul-smelling
 hairstylist|n|18|someone who cuts or beautifies hair|She showed that picture to her hairstylist.|hairdresser, stylist, styler
 iconography|n|06|the images and symbolic representations that are traditionally associated with a person or a subject|religious iconography|
 infinitesimal|n|09|(mathematics) a variable that has zero as its limit|My love for you is infinitesimal.|
@@ -3855,6 +3896,7 @@ frumpy|a|00|primly out of date|nothing so frumpish as last year's gambling game|
 full-blooded|a|00|of unmixed ancestry|full-blooded Native American|full-blood, blooded
 geometrical|a|01|of or relating to or determined by geometry|The spiral is one of the most common geometrical forms in nature.|geometric
 greeter|n|18|a person who greets|the newcomers were met by smiling greeters|saluter, welcomer
+halfback|n|18|(football) the running back who plays the offensive halfback position||
 hemostat|n|06|a surgical instrument that stops bleeding by clamping the blood vessel||haemostat
 hypothesize|v|31|to believe especially on uncertain or tentative grounds|The scientist hypothesizes about the beginning of the universe.|speculate, theorize, theorise
 italic|n|10|a style of handwriting with the letters slanting to the right|In footnotes, book titles and journal names are written in italics.|
@@ -4502,7 +4544,6 @@ headroom|n|23|vertical space available to allow easy passage under something|Thi
 intravenously|r|02|in an intravenous manner|the patient had to be fed intravenously|
 lyceum|n|14|a school for students intermediate between elementary school and college; usually grades 9 to 12|Today let's examine a typical morning of a lyceum student.|secondary school, lycee, middle school
 outmatch|v|33|be or do something to a greater degree|When we play tennis, he will outmatch me every time.|surpass, outstrip, outgo
-pederast|n|18|a man who has sex (usually sodomy) with a boy as the passive partner||paederast, child molester
 pollinator|n|05|an insect that carries pollen from one flower to another|What are the pollinators of heathers?|
 postcode|n|10|a code of letters and digits added to a postal address to aid in the sorting of mail|He knows all the country's postcodes by heart.|postal code
 predation|n|04|an act of plundering and pillaging and marauding||depredation
@@ -4583,6 +4624,7 @@ athleticism|n|07|intense energy|his music is characterized by a happy athleticis
 brae|n|17|a slope or hillside||
 brainpower|n|09|mental ability||brain, learning ability, mental capacity
 callow|a|00|young and inexperienced|The callow recruits wished they were home.|fledgling, unfledged
+corker|n|10|(dated slang) a remarkable or excellent thing or person|that story was a corker|
 deletion|n|22|any process whereby sounds or words are left out of spoken words or phrases|Left-edge deletion in languages like English is an interesting phenomenon.|omission
 devoutly|r|02|in a devout and pious manner|she was devoutly Catholic|piously
 diabolic|a|00|showing the cunning or ingenuity or wickedness typical of a devil|the cold calculation and diabolic art of some statesmen|devilish, diabolical, mephistophelian
@@ -4637,6 +4679,7 @@ foxglove|n|20|any of several plants of the genus Digitalis||digitalis
 gestalt|n|09|a configuration or pattern of elements so unified as a whole that it cannot be described merely as a sum of its parts||
 gravimetric|a|01|of or relating to hydrometry||hydrometric
 handmaid|n|26|in a subordinate position|theology should be the handmaiden of ethics|handmaiden, servant
+hoosegow|n|06|slang for a jail||hoosgow
 internist|n|18|a specialist in internal medicine||
 kava|n|13|an alcoholic drink made from the aromatic roots of the kava shrub||kavakava
 magnetosphere|n|19|the magnetic field of a planet; the volume around the planet in which charged particles are subject more to the planet's magnetic field than to the solar magnetic field|Venus and Mars do not have magnetospheres at all.|
@@ -4653,6 +4696,7 @@ porphyria|n|26|a genetic abnormality of metabolism causing abdominal pains and m
 postgraduate|n|18|a student who continues studies after graduation|I intend to study the subject at postgraduate level.|graduate student, grad student
 poulet|n|13|the flesh of a chicken used for food||chicken, volaille
 praetor|n|18|an annually elected magistrate of the ancient Roman Republic|Did the praetor order you to appear?|pretor
+putrefy|v|30|become putrid; decay with an offensive smell|organic matter putrefies|
 rapt|a|00|feeling great rapture or delight|She was rapt in prayer.|ecstatic, enraptured, rapturous
 redistribution|n|04|distributing again|the revolution resulted in a redistribution of wealth|
 resistor|n|06|an electrical device that resists the flow of electrical current|A resistor fell off the circuit board.|resistance
@@ -4752,6 +4796,7 @@ seventy-three|a|00|being three more than seventy|I'm seventy-three years old.|73
 sixty-nine|n|04|oral sex practiced simultaneously by two people|Sixty-nine percent of adult Americans are either overweight or obese.|soixante-neuf
 snow-white|a|00|of the white color of snow|The heavy oak tables were covered with snow-white linen.|snowy
 speechwriter|n|18|a writer who composes speeches for others to deliver||
+strident|a|00|conspicuously and offensively loud; given to vehement outcry|strident demands|blatant, clamant, clamorous
 subsistence|n|21|minimal (or marginal) resources for subsisting|social security provided only a bare subsistence|
 superhighway|n|06|a broad highway designed for high-speed traffic|The restaurant stands at the junction of two superhighways.|expressway, freeway, motorway
 toothy|a|00|having or showing prominent teeth|a toothy smile|
@@ -4781,6 +4826,7 @@ gobbledygook|n|10|incomprehensible or pompous jargon of specialists|I don't unde
 harelip|n|26|a congenital cleft in the middle of the upper lip|Harelip is an older term, now seen as derogatory, for the condition known as cleft lip.|cleft lip, cheiloschisis
 homoerotic|a|00|of or concerning homosexual love|Good banter really elevates a homoerotic swordfight.|
 humorless|a|00|lacking humor|it was a humorless wink; a wink of warning|humourless, unhumorous
+in-your-face|a|00|blatantly aggressive|on-line hard-boiled in-your-face pornography|
 lintel|n|06|horizontal beam used as a finishing piece over a door or window|In older buildings, a wooden lintel can sometimes sag or rot, requiring replacement.|header
 low-pressure|a|00|not forceful|a low-pressure salesman|
 meadowlark|n|05|North American songbirds having a yellow breast||lark
@@ -4807,6 +4853,7 @@ uncoordinated|a|00|lacking in cooperative planning and organization|uncoordinate
 unfailing|a|00|not liable to failure|the unfailing sign of an amateur|foolproof
 unobtrusive|a|00|not obtrusive or undesirably noticeable|a quiet, unobtrusive life of self-denial|
 unrefined|a|00|not refined or processed|unrefined ore|unprocessed, crude
+wigging|n|10|British slang for a scolding||wig
 wilding|n|20|a wild uncultivated plant (especially a wild apple or crabapple tree)||
 window-shop|v|40|examine the shop windows; shop with the eyes only||
 accredit|v|41|grant credentials to|The invention of electric light is accredited to Edison.|recognize, recognise
@@ -4941,6 +4988,7 @@ jell|v|30|become gelatinous|the liquid jelled after we added the enzyme|set, con
 acetaminophen|n|06|an analgesic for mild pain but not for inflammation; also used as an antipyretic; (Datril, Tylenol, Panadol, Phenaphen, Tempra, and Anacin III are trademarks of brands of acetaminophen tablets)|There's no evidence that acetaminophen causes autism.|
 airbus|n|06|a subsonic jet airliner operated over short distances||
 anaemic|a|01|relating to anemia or suffering from anemia||anemic
+backfield|n|14|the offensive football players who line up behind the linemen||
 beignet|n|13|a deep-fried, yeast-raised doughnut dusted with confectioners' sugar|New Orleans is famous for its beignets!|
 calamitous|a|00|(of events) having extremely unfortunate or dire consequences; bringing ruin|a calamitous defeat|black, disastrous, fatal
 cassowary|n|05|large black flightless bird of Australia and New Guinea having a horny head crest|The cassowary is like a living dinosaur.|
@@ -5340,8 +5388,10 @@ potentate|n|18|a ruler who is unconstrained by law|Foolishness and disregard for
 predominant|a|00|most frequent or common|In northern Portugal, mountains and plateaus are predominant.|prevailing, prevalent, dominant
 presumptive|a|00|having a reasonable basis for belief or acceptance|the presumptive heir (or heir apparent)|
 put-down|n|10|a crushing remark||squelch, squelcher, takedown
+putrefaction|n|26|a state of decay usually accompanied by an offensive odor|What's the difference between fermentation and putrefaction?|rot
 roundtable|n|10|a meeting of peers for discussion and exchange of views|a roundtable on the future of computing|round table, round-table conference
 schizoid|a|01|of or relating to or characteristic of schizophrenia||schizophrenic
+scurrilous|a|00|expressing offensive reproach|It was a scurrilous attack.|abusive, opprobrious
 stonework|n|06|masonry done with stone|The stonework is starting to crumble.|
 supremo|n|18|the most important person in an organization|STF is the acronym of Supremo Tribunal Federal.|
 tactfully|r|02|showing tact or tactfulness; in a tactful manner|he stepped tactfully in to prevent trouble|
@@ -5522,6 +5572,7 @@ plat|v|31|make a plat of|Plat the town|plot
 ploughman|n|18|a man who plows||plowman, plower
 plug-in|n|10|a software module that extends or enhances the capabilities of an existing application|There seems to be an issue with the plug-in.|add-on
 polyethylene|n|27|a lightweight thermoplastic; used especially in packaging and insulation|Cling film is made from polyethylene.|polythene
+popularize|v|32|cater to popular taste to make popular and present to the general public; bring into general or common use|They popularized coffee in Washington State|popularise, vulgarize, vulgarise
 preteen|n|18|a preadolescent boy or girl (usually between 9 and 12 years of age)|little league is intended for the preteens|preteenager
 pricking|n|04|the act of puncturing with a small point|By the pricking of my thumbs, something wicked this way comes.|prick
 proportionate|a|00|being in due proportion|proportionate representation of a minority group|
@@ -5533,7 +5584,7 @@ riptide|n|11|a stretch of turbulent water in a river or the sea caused by one cu
 sackcloth|n|06|a garment made of coarse sacking; formerly worn as an indication of remorse|Some holy men affected sackcloth and ashes.|
 seta|n|20|stalk of a moss capsule||
 seven-day|a|00|lasting through a week|Now we have a seven-day Golden Week holiday.|weeklong
-sheared|a|00|having the hair or wool cut or clipped off as if with shears or clippers|naked as a sheared sheep|shorn
+sheared|a|00|having the hair or wool cut or clipped off as if with shears or clippers|The disease sheared him of his physical strength.|shorn
 splotch|n|07|an irregularly shaped spot|The hooded crow is unmistakeable with its alternating splotches of black and gray.|blotch, splodge
 stoning|n|04|the act of pelting with stones; punishment inflicted by throwing stones at the victim (even unto death)|Stoning is a good deal easier than convincing.|lapidation
 suitability|n|07|the quality of having the properties that are right for a specific purpose|an important requirement is suitability for long trips|suitableness
@@ -5809,6 +5860,7 @@ smatter|v|41|work with in an amateurish manner||dabble, play around
 amaryllis|n|20|bulbous plant having showy white to reddish flowers|I poured forth praises to the Nymph Echo for repeating the name of Amaryllis.|
 amine|n|27|a compound derived from ammonia by replacing hydrogen atoms by univalent hydrocarbon radicals|The nitrite reacts with an aromatic amine to form a diazonium salt.|aminoalkane
 annunciation|n|10|a formal public statement||announcement, proclamation, declaration
+autocratic|a|00|offensively self-assured or given to exercising usually unwarranted power|an autocratic person|bossy, dominating, high-and-mighty
 befuddle|v|31|be confusing or perplexing to; cause to be unable to think clearly|This question befuddled even the teacher|confuse, throw, fox
 cabriolet|n|06|small two-wheeled horse-drawn carriage; with two seats and a folding hood||cab
 call-out|n|10|a challenge to a fight or duel||
@@ -5916,6 +5968,7 @@ jape|n|10|a humorous anecdote or remark intended to provoke laughter|even a scho
 justifiably|r|02|with good reason|he is justifiably bitter|
 kola|n|20|tree bearing large brown nuts containing e.g. caffeine; source of cola extract||kola nut, kola nut tree, goora nut
 leastways|r|02|if nothing else ('leastwise' is informal and 'leastways' is colloquial)||at least, leastwise, at any rate
+lewdness|n|07|the trait of behaving in an obscene manner||obscenity, bawdiness, salaciousness
 meat-eating|a|00|(of animals) carnivorous||flesh-eating, zoophagous
 mountebank|n|18|a flamboyant deceiver; one who attracts customers with tricks or jokes||charlatan
 noblesse|n|26|the state of being of noble birth|Is there any dignity in having to depend on the noblesse oblige of the rich?|nobility
@@ -6067,6 +6120,7 @@ remora|n|05|marine fishes with a flattened elongated body and a sucking disk on 
 right-hander|n|18|(baseball) a pitcher who throws with the right hand|Most utensils, such as can openers and scissors, are made for right-handers.|right-handed pitcher
 sagamore|n|18|a chief of a North American tribe or confederation (especially an Algonquian chief)||sachem
 sellotape|v|35|fasten or attach with sellotape|Sellotape is a useful tool for every arts and crafts hobbyist.|scotch tape
+sensationalism|n|10|subject matter that is calculated to excite and please vulgar tastes|The sensationalism of this newspaper is cringeworthy.|
 stigmata|n|26|marks resembling the wounds on the crucified body of Christ|Karl started to receive stigmata.|
 stutterer|n|18|someone who speaks with involuntary pauses and repetitions|Because of you, I almost became a stutterer.|stammerer
 suiting|n|06|a fabric used for suits||
@@ -6080,6 +6134,7 @@ preconceive|v|36|conceive beforehand|a preconceived notion|
 sneering|a|00|expressive of contempt|spoke in a sneering jeering manner|supercilious, snide
 surmount|v|33|get on top of; deal with successfully|There are many obstacles to surmount when translating literary texts.|overcome, get over, subdue
 vespers|n|28|the sixth of the seven canonical hours of the divine office; early evening; now often made a public service on Sundays||evensong
+abominably|r|02|in an offensive and hateful manner|I don't know anyone who could have behaved so abominably|detestably, repulsively, odiously
 accretion|n|22|an increase by natural growth or addition|An accretion disk has formed around the star.|accumulation
 aioli|n|13|garlic mayonnaise|The chef used creamy garlic aioli for the fries.|aioli sauce, garlic sauce
 anatomist|n|18|an expert in anatomy||
@@ -6148,6 +6203,7 @@ unobtainable|a|00|not capable of being obtained|timber is virtually unobtainable
 unpretentious|a|00|lacking pretension or affectation|an unpretentious country church|
 unripe|a|00|not fully developed or mature; not ripe|unripe fruit|green, unripened, immature
 virtuosity|n|09|technical skill or fluency or style exhibited by a virtuoso|Virtuosity requires years of daily practice from childhood.|
+disparaging|a|00|expressive of low opinion|disparaging remarks about the new house|derogative, derogatory
 lumbering|n|04|the trade of cutting or preparing or selling timber|We do lumbering up the river.|
 soldering|n|04|fastening firmly together|Do you have a soldering iron that I could borrow?|bonding
 verbalize|v|32|be verbose|This lawyer verbalizes and is rather tedious|verbalise
@@ -6170,6 +6226,7 @@ farmstead|n|21|the buildings and adjacent grounds of a farm||
 febrile|a|01|of or relating to or characterized by fever|a febrile reaction caused by an allergen|feverish
 footer|n|23|(used only in combinations) the height or length of something in feet|he is a six-footer|
 forsooth|r|02|an archaic word originally meaning 'in truth' but now usually used to express disbelief|Forsooth, if this were in a play, I'd want my tuppence back!|
+foul-smelling|a|00|offensively malodorous|There was a strange, foul-smelling brown liquid in the waste basket.|fetid, foetid, foul
 give-and-take|n|10|an exchange of views on some topic|You need to have give-and-take in your relationship.|discussion, word
 hard-fought|a|00|requiring great effort|a hard-fought primary|
 hardening|n|26|abnormal hardening or thickening of tissue|How can brown sugar be stored to prevent hardening?|
@@ -6326,6 +6383,7 @@ moneymaking|n|04|the act of making money (and accumulating wealth)|She is always
 nihilistic|a|01|of or relating to nihilism||
 oblation|n|04|the act of contributing to the funds of a church or charity|oblations for aid to the poor|offering
 oesophagus|n|08|the passage between the pharynx and the stomach|It's not my oesophagus. I had it checked.|esophagus, gorge, gullet
+officious|a|00|intrusive in a meddling or offensive manner|bustling about self-importantly making an officious nuisance of himself|interfering, meddlesome, meddling
 pedagogical|a|01|of or relating to pedagogy|pedagogical significance|pedagogic
 playbill|n|10|a theatrical program|he couldn't find her name on the playbill|
 plesiosaur|n|05|extinct marine reptile with a small head on a long neck a short tail and four paddle-shaped limbs; of the Jurassic and Cretaceous|Plesiosaurs are large marine reptiles from the Mesozoic Era.|plesiosaurus
@@ -6335,6 +6393,7 @@ rima|n|08|a narrow elongated opening or fissure between two symmetrical parts|Ri
 sawbuck|n|06|a framework for holding wood that is being sawed||sawhorse, horse, buck
 stickball|n|04|a form of baseball played in the streets with a rubber ball and broomstick handle||stickball game
 stonewalling|n|04|stalling or delaying especially by refusing to answer questions or cooperate|The trial lawyers couldn't get past the Mafia leader's stonewalling tactics.|
+strangulate|v|35|kill by squeezing the throat of so as to cut off the air|he tried to strangulate his opponent|strangle, throttle
 strong-minded|a|00|having a determined will|He was a strong-minded man, sir, shrewd, practical, and as unimaginative as I am myself.|strong-willed
 thought-provoking|a|00|stimulating interest or thought|a thought-provoking book|challenging
 toolshed|n|06|a shed for storing tools|There's a ladder in the toolshed.|toolhouse
@@ -6473,7 +6532,7 @@ regressive|a|00|(of taxes) adjusted so that the rate decreases as the amount of 
 reinvigorate|v|29|impart vigor, strength, or vitality to|The new coach will reinvigorate the team.|invigorate
 sacrum|n|08|wedge-shaped bone consisting of five fused vertebrae forming the posterior part of the pelvis; its base connects with the lowest lumbar vertebra and its tip with the coccyx|When the sacral vertebrae are fused into a single structure, it is called the sacrum.|
 sectioned|a|00|consisting of or divided into sections|sectioned plates|sectional
-seedless|a|00|lacking seeds|seedless grapefruit|
+seedless|a|00|lacking seeds|There are seedless grapes and seedless watermelons. I wonder if there are seedless mangoes.|
 sere|a|00|(used especially of vegetation) having lost all moisture|the desert was edged with sere vegetation|dried-up, sear, shriveled
 silversmith|n|18|someone who makes or repairs articles of silver|It is said that the silversmiths of that town ate silver due to extreme poverty.|silverworker, silver-worker
 slow-witted|a|00|retarded in intellectual development|Sorry, but I'm a little slow-witted.|backward, half-witted, feebleminded
@@ -6494,6 +6553,7 @@ vacay|n|28|informal term for vacation||vac
 vertex|n|09|the point of intersection of lines or the point opposite the base of a figure|Where there's a vertex, there must be an edge.|
 well-heeled|a|00|in fortunate circumstances financially; moderately rich||comfortable, easy, prosperous
 wide-angle|a|01|of or relating to a fisheye lens|A wide-angle lens elongates the subject.|fisheye
+yenta|n|18|(Yiddish) a vulgar shrew; a shallow coarse termagant||
 costumed|a|00|dressed in clothing characteristic of a period, country, or class||
 ironwork|n|06|work made of iron (gratings or rails or railings etc)|the houses had much ornamental ironwork|
 overshot|a|00|having an upper part projecting beyond the lower|an overshot jaw|
@@ -6521,6 +6581,7 @@ ergonomic|a|01|of or relating to ergonomics|The instrument panel has a very ergo
 far-right|a|00|opposed to political or social liberalism or reform|Dan shaved his head and joined a far-right group.|reactionary, reactionist
 galax|n|20|tufted evergreen perennial herb having spikes of tiny white flowers and glossy green round to heart-shaped leaves that become coppery to maroon or purplish in fall||galaxy, wandflower, beetleweed
 gloved|a|00|having the hands covered with gloves|To my surprise, the young lady held up her gloved hand to detain me.|
+grotty|a|00|very unpleasant or offensive|a grotty little play|
 headspace|n|23|the volume left at the top of a filled container (bottle or jar or tin) before sealing|I don't know if I'm in the headspace for that.|
 horsefly|n|05|winged fly parasitic on horses|More horseflies than I'd ever seen came and flew around me.|horse tick
 hyperbolic|a|00|enlarged beyond truth or reasonableness|a hyperbolic style|inflated
@@ -6668,6 +6729,7 @@ appellant|n|18|the party who appeals a decision of a lower court||plaintiff in e
 bejewel|v|36|adorn or decorate with precious stones||jewel
 bemoan|v|32|regret strongly|Teachers bemoan students' lack of interest in history.|deplore, lament, bewail
 bloodstone|n|27|green chalcedony with red spots that resemble blood|Heliotrope is a mineral aggregate commonly also known as bloodstone.|heliotrope
+campy|a|00|providing sophisticated amusement by virtue of having artificially (and vulgarly) mannered or banal or sentimental qualities|they played up the silliness of their roles for camp effect|camp
 chroma|n|07|chromatic purity: freedom from dilution with white and hence vivid in hue||saturation, intensity, vividness
 defeatism|n|12|acceptance of the inevitability of defeat|We risk tilting ourselves into a downward spiral of defeatism.|
 defibrillate|v|41|stop the fibrillation and restore normal contractions, usually by means of electric shocks|The patient's heart had to be defibrillated to save his life|
@@ -6704,6 +6766,7 @@ passivity|n|07|the trait of remaining inactive; a lack of initiative|Kindness is
 plinth|n|06|an architectural support or base (as for a column or statue)|The statue stands on a ten-metre-high plinth.|pedestal, footstall
 pockmark|n|26|a scar or pit on the skin that is left by a pustule of smallpox or acne or other eruptive disease|When in love, even pockmarks are dimples.|
 pompon|n|06|decoration consisting of a ball of tufted wool or silk; usually worn on a hat||pom-pom
+potbelly|n|08|slang for a paunch||pot, bay window, corporation
 psilocybin|n|06|a hallucinogenic compound obtained from a mushroom||psilocin
 put-on|n|10|a composition that imitates or misrepresents somebody's style, usually in a humorous way||parody, lampoon, spoof
 rascally|a|00|playful in an appealingly bold way|The rascally puppy stole my shoe.|devilish, roguish
@@ -6871,6 +6934,7 @@ ret|v|30|place (flax, hemp, or jute) in liquid so as to promote loosening of the
 shallowly|r|02|in a shallow manner||
 shew|v|31|establish the validity of something, as by an example, explanation or experiment||prove, demonstrate, establish
 short-haired|a|00|with short hair|a short-haired dog|
+sniffy|a|00|having or showing arrogant superiority to and disdain of those one views as unworthy|very sniffy about breaches of etiquette|disdainful, haughty, imperious
 staggeringly|r|02|extremely|He was staggeringly ignorant of foreign affairs.|enormously, tremendously, hugely
 steelworker|n|18|a worker engaged in making steel||steelmaker, steelman
 sylva|n|17|the forest trees growing in a country or region||silva
@@ -7155,6 +7219,7 @@ freesia|n|20|any of several plants of the genus Freesia valued for their one-sid
 funereal|a|00|suited to or suggestive of a grave or burial|funereal gloom|sepulchral
 furrier|n|18|someone whose occupation is making or repairing fur garments|The furrier gets the skins of more foxes than asses.|cloakmaker
 gawky|a|00|lacking grace in movement or posture|a gawky lad with long ungainly legs|clumsy, clunky, ungainly
+gip|n|04|(sometimes offensive) an act of swindling or cheating||gyp
 graceless|a|00|lacking graciousness|a totally graceless hostess|
 hardtack|n|13|very hard unsalted biscuit or bread; a former ship's staple|Sailors were forced to eat hardtack biscuits on long journeys across the sea.|pilot biscuit, pilot bread, sea biscuit
 helter-skelter|a|00|lacking a visible order or organization|The children were running helter-skelter.|chaotic
@@ -7313,6 +7378,7 @@ fractious|a|00|stubbornly resistant to authority or control|a fractious animal t
 goldstone|n|27|aventurine spangled densely with fine gold-colored particles|The Goldstone Report created hysteria.|
 granular|a|00|composed of or covered with particles resembling meal in texture or consistency|granular sugar|farinaceous, coarse-grained, grainy
 haphazardly|r|02|in a random manner||randomly, indiscriminately, willy-nilly
+high-and-mighty|a|00|offensively self-assured or given to exercising usually unwarranted power||autocratic, bossy, dominating
 iconoclast|n|18|a destroyer of images used in religious worship|I made up my mind to always be an iconoclast.|image breaker
 immaculately|r|02|in an immaculate manner|gone was the casually dressed Canadian she had thought a backwoodsman--this man was immaculately tailored|
 interlink|v|42|be interwoven or interconnected||complect, interconnect
@@ -7534,7 +7600,7 @@ ripcord|n|06|a cord that is pulled to open the gasbag of a balloon wide enough t
 sauropod|n|05|very large herbivorous dinosaur of the Jurassic and Cretaceous having a small head a long neck and tail and five-toed limbs; largest known land animal||sauropod dinosaur
 scalar|a|01|of or relating to a musical scale|he played some basic scalar patterns on his guitar|
 self-importance|n|12|an inflated feeling of pride in your superiority to others|The pompous professor was full of his own self-importance.|ego, egotism
-sensitively|r|02|in a sensitive manner|she questioned the rape victim very sensitively about the attack|
+sensitively|r|02|in a sensitive manner|I think you handle the language, and probably other things, very carefully and sensitively.|
 shantung|n|06|a heavy silk fabric with a rough surface (or a cotton imitation)||
 shmuck|n|18|(Yiddish) a jerk||schmuck, schmo, shmo
 shutterbug|n|18|a photography enthusiast||
@@ -7697,6 +7763,7 @@ minimalism|n|14|an art movement in sculpture and painting that began in the 1950
 monogamist|n|18|someone who practices monogamy (one spouse at a time)||monogynist
 narcosis|n|09|unconsciousness induced by narcotics or anesthesia|The current generation is being plagued by a digital narcosis.|
 non-issue|n|26|the state of something that has outlived its relevance||dead letter
+offensively|r|02|in an unpleasantly offensive manner|he smelled offensively unwashed|
 perjurer|n|18|a person who deliberately gives false testimony||false witness
 piquet|n|04|a card game for two players using a reduced pack of 32 cards||
 popularly|r|02|among the people|this topic was popularly discussed|
@@ -7711,6 +7778,7 @@ schist|n|27|any metamorphic rock that can be split into thin layers||
 seventy-nine|a|00|being nine more than seventy||79, ilxxx
 siemens|n|23|a unit of conductance equal to the reciprocal of an ohm|Here at Siemens, we insist on the very highest quality.|mho, reciprocal ohm
 sorter|n|18|a clerk who sorts things (as letters at the post office)||
+supercilious|a|00|having or showing arrogant superiority to and disdain of those one views as unworthy|his mother eyed my clothes with a supercilious air|disdainful, haughty, imperious
 surrealistic|a|00|characterized by fantastic imagery and incongruous juxtapositions--J.C.Powys||phantasmagoric, phantasmagorical, surreal
 tarantella|n|10|music composed in six-eight time for dancing the tarantella||
 taxable|a|00|(of goods or funds) subject to taxation|taxable income|nonexempt
@@ -7843,6 +7911,7 @@ churchwarden|n|18|an officer in the Episcopal church who helps a parish priest w
 cimarron|n|05|wild sheep of mountainous regions of western North America having massive curled horns||bighorn, bighorn sheep
 comport|v|41|behave well or properly|When you are in Rome, comport yourself as a Roman.|behave
 cookie-cutter|a|00|having the same appearance (as if mass-produced)|a suburb of cookie-cutter houses|
+counteroffensive|n|04|a large scale offensive (more than a counterattack) undertaken by a defending force to seize the initiative from an attacking force|Ukraine is eying a counteroffensive some time this year.|
 demoiselle|n|18|a young unmarried woman||damsel, damoiselle, damosel
 disjoint|v|41|part; cease or break association with|Even his everyday speech was an off-the-cuff, tangential, disjointed narrative.|disassociate, dissociate, divorce
 double-quick|a|00|(of a marching cadence) very quick||
@@ -8078,6 +8147,7 @@ suffuse|v|30|cause to spread or flush or flood through, over, or across|The sky 
 sugar-coated|a|00|encrusted with sugar or syrup|The adaptation was so sugar-coated it made me sick.|candied
 superbug|n|05|a strain of bacteria that is resistant to all antibiotics||
 susceptibility|n|26|the state of being susceptible; easily affected|Exposure to radiation causes susceptibility to mutations.|susceptibleness
+swaggering|a|00|having or showing arrogant superiority to and disdain of those one views as unworthy|a more swaggering mood than usual|disdainful, haughty, imperious
 telfer|n|06|one of the conveyances (or cars) in a telpherage||telpher
 thunderer|n|06|a noisemaker that makes a sound like thunder||
 trainload|n|23|quantity that can be carried by a train||
@@ -8141,6 +8211,7 @@ jerboa|n|05|mouselike jumping rodent|The Great Jerboa is a species of rodent.|
 jostling|n|04|the act of jostling (forcing your way by pushing)|People rushed toward the exit, jostling each other.|jostle
 lilliputian|a|00|very small|a lilliputian chest of drawers|bantam, diminutive, midget
 longish|a|00|somewhat long|It's a longish story.|
+loud-mouthed|a|00|given to loud offensive talk||
 malachite|n|27|a green or blue mineral used as an ore of copper and for making ornamental objects||
 manifestly|r|02|unmistakably ('plain' is often used informally for 'plainly')|he was manifestly too important to leave off the guest list|obviously, evidently, patently
 mid-twenties|n|28|the time of life between 20 and 30||twenties
@@ -8206,6 +8277,7 @@ buna|n|27|made by polymerizing butadiene||buna rubber
 cardholder|n|18|a person who holds a credit card or debit card||
 cartload|n|23|the quantity that a cart holds|He received a cartload of offences.|
 challah|n|13|(Judaism) a loaf of white bread containing eggs and leavened with yeast; often formed into braided loaves and glazed with eggs before baking|On Friday I help Mother make challah for Sabbath.|hallah
+cockiness|n|07|offensive boldness and assertiveness||bumptiousness, pushiness, forwardness
 coloratura|n|18|a lyric soprano who specializes in coloratura vocal music||coloratura soprano
 conciliation|n|26|the state of manifesting goodwill and cooperation after being reconciled|there was a brief period of conciliation but the fighting soon resumed|
 consomme|n|13|clear soup usually of beef or veal or chicken||
@@ -8468,6 +8540,7 @@ orthopaedic|a|01|of or relating to orthopedics|A group of students built an orth
 panoply|n|14|a complete and impressive array|They took to the field with all the panoply of modern warfare.|
 patroller|n|18|someone on patrol duty; an individual or a member of a group that patrols an area||
 pengo|n|23|formerly the basic unit of money in Hungary until it was replaced by the forint in 1946||
+peremptory|a|00|offensively self-assured or given to exercising usually unwarranted power|a swaggering peremptory manner|autocratic, bossy, dominating
 philosophic|a|01|of or relating to philosophy or philosophers|philosophical writing|philosophical
 pneumonic|a|01|pertaining to or characterized by or affected by pneumonia|pneumonic plague|
 pomfret|n|05|deep-bodied sooty-black pelagic spiny-finned fish of the northern Atlantic and northern Pacific; valued for food||
@@ -8578,6 +8651,7 @@ muttonhead|n|18|a stupid person; these words are used to express a low opinion o
 off-roader|n|06|a bicycle with a sturdy frame and fat tires; originally designed for riding in mountainous country||mountain bike, all-terrain bike
 oscilloscope|n|06|electronic equipment that provides visual images of varying electrical quantities|Next, try to confirm the deviation with an oscilloscope.|scope, cathode-ray oscilloscope
 out-of-bounds|a|00|outside the foul lines||
+perversely|r|02|deliberately deviant||
 philia|n|12|a positive feeling of liking||affection, affectionateness, fondness
 pitch-dark|a|00|extremely dark|it was pitch-dark in the cellar|black, pitch-black
 plastering|n|04|the application of plaster||daubing
@@ -9052,6 +9126,7 @@ birder|n|18|a person who identifies and studies birds in their natural habitats|
 bootlace|n|06|a long lace for fastening boots|Don't undo your bootlaces until you have seen the river.|
 brevet|n|10|a document entitling a commissioned officer to hold a higher rank temporarily (but without higher pay)||
 chasuble|n|06|a long sleeveless vestment worn by a priest when celebrating Mass|Chasubles are the costume of the fools at the heavenly court.|
+chokey|n|06|British slang (dated) for a prison||choky
 clamshell|n|05|the shell of a clam||
 clean-living|a|00|morally pure||clean
 clozapine|n|06|an antipsychotic drug (trade name Clozaril) used as a sedative and for treatment-resistant schizophrenia; know to have few side effects||
@@ -9444,6 +9519,7 @@ pugilistic|a|01|of or relating to pugilism or pugilists|a pugilistic career|
 pullet|n|13|flesh of a medium-sized young chicken suitable for frying||fryer, frier
 racialist|n|18|a person with a prejudiced belief that one racial group is superior to others||racist
 rale|n|11|a rapid series of short loud sounds (as might be heard with a stethoscope in some types of respiratory disorders)||rattle, rattling
+repelling|a|00|highly offensive; arousing aversion or disgust|He continues always being aggressive towards society, rather than repelling society and confining himself.|disgusting, disgustful, distasteful
 rocket-propelled|a|01|propelled by (or as if propelled by) a rocket engine||
 schlock|n|06|merchandise that is shoddy or inferior|I don't know many people who like to watch schlock films.|shlock, dreck
 seamount|n|17|an underwater mountain rising above the ocean floor||
@@ -9562,6 +9638,7 @@ puzzlement|n|09|confusion resulting from failure to understand|His face betrayed
 reallocate|v|40|allocate, distribute, or apportion anew||reapportion
 rearrangement|n|04|changing an arrangement||
 reverting|n|04|a failure to maintain a higher state||backsliding, lapse, lapsing
+ribald|n|18|a ribald person; someone who uses vulgar and offensive language||
 sabbat|n|14|a midnight meeting of witches to practice witchcraft and sorcery; in the Middle Ages it was supposed to be a demonic orgy||
 samisen|n|06|a Japanese stringed instrument resembling a banjo with a long neck and three strings and a fretted fingerboard and a rectangular soundbox; played with a plectrum||shamisen
 satirize|v|32|ridicule with satire|The writer satirized the politician's proposal|satirise, lampoon
@@ -9755,6 +9832,7 @@ falangist|n|18|a Spanish member of General Franco's political party||phalangist
 falconry|n|09|the art of training falcons to hunt and return||
 fluency|n|10|powerful and effective language|fluency in spoken and written English is essential|eloquence, smoothness
 gallus|n|06|elastic straps that hold trousers up (usually used in the plural)||brace, suspender
+gee-gee|n|05|a word for horse used by children or in adult slang|I've just lost on the gee-gees, so I'm brassic.|
 gentian|n|20|any of various plants of the family Gentianaceae especially the genera Gentiana and Gentianella and Gentianopsis|The gentian is a plant which grows in mountainous regions.|
 gestational|a|01|of or relating to gestation||
 gimbal|n|06|an appliance that allows an object (such as a ship's compass) to remain horizontal even as its support tips||
@@ -9785,6 +9863,7 @@ nimbly|r|02|in a nimble or agile manner; with quickness and lightness and ease|n
 noncommissioned|a|00|(of military officers) appointed from enlisted personnel||
 nonspecific|a|00|not caused by a specific agent; used also of staining in making microscope slides|nonspecific enteritis|
 objectification|n|04|the act of representing an abstraction as a physical thing||
+obnoxiously|r|02|in an obnoxious manner|The tall man laughed obnoxiously.|offensively, objectionably
 organisational|a|01|of or relating to an organization|If one has organisational skills, then work should proceed smoothly.|organizational
 organophosphate|n|27|an insecticide that interferes with an insect's nervous system||
 oversea|a|00|being or passing over or across the sea|some overseas trade in grain arose|overseas
@@ -9852,35 +9931,4 @@ adze|n|06|an edge tool used to cut and shape wood||adz
 arrowsmith|n|18|a maker of arrows||
 astrodome|n|06|a transparent dome on top of an airplane where the navigator can make celestial observations||
 avidly|r|02|in an avid manner|whatever the flavor or color of your local paper, do remember that these are read avidly for local information|
-baleen|n|27|a horny material from the upper jaws of certain whales; used as the ribs of fans or as stays in corsets|Whales, dolphins and porpoises are divided into two groups: toothed and baleen.|whalebone
-bioengineering|n|09|the branch of engineering science in which biological science is used to study the relation between workers and their environments||biotechnology, ergonomics
-bloody-minded|a|00|stubbornly obstructive and unwilling to cooperate|unions...have never been as bloody-minded about demarcation as the shipbuilders|cantankerous
-candyfloss|n|13|a candy made by spinning sugar that has been boiled to a high temperature|We had some candyfloss at the local market.|cotton candy, spun sugar
-caracara|n|05|any of various long-legged carrion-eating hawks of South America and Central America||
-carapace|n|05|hard outer covering or case of certain organisms such as arthropods and turtles|In the terrarium lived a millipede with a shiny carapace.|shell, cuticle, shield
-centenarian|n|18|someone who is at least 100 years old|In the whole world, there are now around 200,000 centenarians.|
-centrist|n|18|a person who takes a position in the political center|Centrists are neither to the left nor the left.|middle of the roader, moderate, moderationist
-ceremoniously|r|02|in a ceremonious manner|my mother advised her children ceremoniously|ceremonially
-charcuterie|n|06|a delicatessen that specializes in meats||
-coldcock|v|35|knock down with force||deck, dump, knock down
-commingle|v|35|mix or blend|His book commingles sarcasm and sadness|
-compartmented|a|00|divided up or separated into compartments or isolated units|a compartmented box|
-compere|n|18|British term for someone who introduces television acts or cabarets etc||
-countrywoman|n|18|a woman who lives in the country and has country ways||
-cutaneous|a|01|relating to or existing on or affecting the skin|cutaneous nerves|cutaneal, dermal
-deferential|a|00|showing deference||deferent, regardful
-defray|v|40|bear the expenses of|The government was compelled to defray the costs of the war.|
-destabilization|n|11|an event that causes a loss of equilibrium (as of a ship or aircraft)||
-disenchantment|n|09|freeing from false belief or illusions||disillusion, disillusionment
-dishonestly|r|02|in a corrupt and deceitful manner|he acted dishonestly when he gave the contract to his best friend|venally, deceitfully
-double-glaze|v|40|provide with two sheets of glass||
-facilitation|n|26|the condition of being made easy (or easier)|social facilitation is an adaptive condition|
-forewoman|n|18|a woman who is foreperson of a jury||forelady
-furl|v|30|form into a cylinder by rolling||roll up
-germanium|n|27|a brittle grey crystalline element that is a semiconducting metalloid (resembling silicon) used in transistors; occurs in germanite and argyrodite|Germanium is named after Germany, where it was discovered.|atomic number 32
-graver|n|06|a tool used by an engraver|There is no graver loss than the loss of time.|graving tool, pointel, pointrel
-half-track|a|00|having caterpillar treads on the rear and wheels in front|half-track armored vehicles|half-tracked
-hardback|n|06|a book with cardboard or cloth or leather covers|The girl was carrying several books, not textbooks but thick hardback books.|hardcover
-heartrending|a|00|causing or marked by grief or anguish|the heartrending words of Rabin's granddaughter|grievous, heartbreaking
-holdover|n|18|an official who remains in office after his term||hangover
-hybridization|n|04|(genetics) the act of mixing different species or varieties of animals or plants and thus to produce hybrids||hybridisation, crossbreeding, crossing`;
+baleen|n|27|a horny material from the upper jaws of certain whales; used as the ribs of fans or as stays in corsets|Whales, dolphins and porpoises are divided into two groups: toothed and baleen.|whalebone`;

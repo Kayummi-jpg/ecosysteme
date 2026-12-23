@@ -22,15 +22,15 @@ await group('Cartes en texte', () => {
   eq('facilité abîmée ramenée à 1,3', V.unpack('0,1,1,0,5,2').ef, 1.3);
 });
 await group('Échantillonnage', () => {
-  for (const n of [49421, 50000, 12000, 3000]) { const s = V.strata(n); eq(`tranches de ${n} : sans trou ni recouvrement`, [s[0].from, s[s.length - 1].to, s.every((x, i) => !i || x.from === s[i - 1].to), s.reduce((a, x) => a + x.size, 0)], [0, n, true, n]); }
-  for (const t of [60, 120, 200, 400]) for (const size of [5000, 22000, 40000, 49000]) { const p = V.allocate(t, 49421, size); ok(`${t} questions, niveau ${size} : total exact, quatre au moins par tranche`, p.reduce((a, x) => a + x.n, 0) === t && p.every((x) => x.n >= 4)); }
-  const p = V.allocate(120, 49421, 22000), s = V.sample(p, rng(7)); eq('bon nombre', s.length, 120); eq('sans doublon', new Set(s.map((x) => x[0])).size, 120);
+  for (const n of [49663, 50000, 12000, 3000]) { const s = V.strata(n); eq(`tranches de ${n} : sans trou ni recouvrement`, [s[0].from, s[s.length - 1].to, s.every((x, i) => !i || x.from === s[i - 1].to), s.reduce((a, x) => a + x.size, 0)], [0, n, true, n]); }
+  for (const t of [60, 120, 200, 400]) for (const size of [5000, 22000, 40000, 49000]) { const p = V.allocate(t, 49663, size); ok(`${t} questions, niveau ${size} : total exact, quatre au moins par tranche`, p.reduce((a, x) => a + x.n, 0) === t && p.every((x) => x.n >= 4)); }
+  const p = V.allocate(120, 49663, 22000), s = V.sample(p, rng(7)); eq('bon nombre', s.length, 120); eq('sans doublon', new Set(s.map((x) => x[0])).size, 120);
   ok('chaque rang est dans sa tranche', s.every(([r, h]) => r >= p[h].from && r < p[h].to && Number.isInteger(r))); ok('ordre mélangé', s.some((x, i) => i && x[1] < s[i - 1][1]));
   const hit = new Array(10).fill(0); const r = rng(3); for (let i = 0; i < 3000; i++) V.sample([{ h: 0, from: 0, to: 10, size: 10, n: 3 }], r).forEach((x) => hit[x[0]]++);
   ok('tirage uniforme dans la tranche', hit.every((x) => Math.abs(x - 900) < 120), hit.join(' '));
 });
 await group('Estimation', () => {
-  const N = 49421, all = (v) => V.strata(N).flatMap((s) => Array(10).fill([s.h, v]));
+  const N = 49663, all = (v) => V.strata(N).flatMap((s) => Array(10).fill([s.h, v]));
   eq('tout juste', V.estimate(all(1), N, 4).est, N); eq('tout inconnu', V.estimate(all(0), N, 4).est, 0); ok('jamais une marge nulle', V.estimate(all(1), N, 4).margin > 500 && V.estimate(all(0), N, 4).margin > 500);
   ok('tout faux : jamais négatif', V.estimate(all(-1), N, 4).est === 0 && V.estimate(all(-1), N, 4).lo === 0);
   const x = V.strata(N).flatMap((s) => [[s.h, 1], [s.h, -1], [s.h, -1], [s.h, -1]]); eq('au hasard sur quatre choix : zéro', V.estimate(x, N, 4).est, 0);
