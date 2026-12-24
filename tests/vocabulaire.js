@@ -7,8 +7,10 @@ if (safe()) {
   const term = () => p.$('.lesson-box .ex-term')?.childNodes[0].textContent.trim();
 
   await group('Liste de mots', () => {
-    const words = new Set(), bad = [], noEx = []; for (let r = 0; r < N; r++) { const e = A().entry(r); words.add(e.w); if (!/^[a-z][a-z' .-]*$/.test(e.w) || !'nvar'.includes(e.pos) || !e.pos || !/^\d\d$/.test(e.lex) || e.def.length < 3) bad.push(e.w); if (!/^["'A-Z0-9].*[.!?]["')]*$/.test(e.ex)) noEx.push(e.w); }
-    ok('plus de 45 000 mots', N > 45000, String(N)); eq('aucun doublon', words.size, N); eq('lignes bien formées', bad.slice(0, 10), []); eq('chaque mot a une phrase d\'exemple complète', noEx.slice(0, 10), []);
+    const words = new Set(), bad = [], noEx = [], noFr = []; for (let r = 0; r < N; r++) { const e = A().entry(r); words.add(e.w); if (!/^[a-z][a-z' .-]*$/.test(e.w) || !'nvar'.includes(e.pos) || !e.pos || !/^\d\d$/.test(e.lex) || e.def.length < 3) bad.push(e.w); if (!/^["'A-Z0-9].*[.!?]["')]*$/.test(e.ex)) noEx.push(e.w); if (!/^[a-zàâäæçéèêëîïôœùûüA-ZÉÀÂÊŒ0-9(].*[^\s;,]$/.test(e.fr) || e.fr.length > 95 || /[`|]/.test(e.fr)) noFr.push(e.w); }
+    ok('plus de 45 000 mots', N > 45000, String(N)); eq('aucun doublon', words.size, N); eq('lignes bien formées', bad.slice(0, 10), []); eq('chaque mot a une phrase d\'exemple complète', noEx.slice(0, 10), []); eq('chaque mot a une traduction', noFr.slice(0, 10), []);
+    eq('traductions rangées en face du bon mot', ['goalie', 'mahogany', 'zeppelin', 'chess'].map((w) => A().find(w)?.fr).map((x, i) => [/gardien de but/, /acajou/, /zeppelin/i, /échecs/][i].test(x || '')), [true, true, true, true]);
+    eq('l\'indice français ne donne pas la réponse', ['taconite', 'goalie'].map((w) => A().frHint(A().find(w))), ['', 'gardien de but']);
     eq('« constructor » n\'est pas pris pour une carte', [A().find('constructor')?.w, A().find('absent-xyz')], ['constructor', null]);
   });
   await group('Questions du test : une seule bonne réponse', () => {
@@ -54,7 +56,10 @@ if (safe()) {
   });
   await group('Progrès et exploration', async () => {
     const T = (date, est, margin) => ({ id: date, at: Date.parse(date), date, est, margin, n: 120, front: 14000, parts: [[0, 3000, 1]], missed: [] }); set('tests', [T('2026-10-01', 22000, 1800), T('2026-11-15', 24100, 1750), T('2026-12-20', 25600, 1700)]); await p.go('dashboard'); await p.go('vocab/progress'); await until(() => p.$('.vc-chart')); eq('trois points sur la courbe', p.$$('.vc-chart circle').length, 3); ok('tableau équivalent', p.$$('details tbody tr').length === 3); ok('rien d\'incohérent', !broken(p.text()), broken(p.text()));
-    await p.click('[data-t=explore]'); const q = p.$('#x-q'); q.value = 'parap'; q.dispatchEvent(new p.win.Event('input', { bubbles: true })); await W(200); ok('recherche', p.$$('.vc-row b').some((x) => x.textContent === 'parapet')); await p.click(p.$$('.vc-row').find((x) => x.querySelector('b').textContent === 'parapet')); await p.click('#x-wish'); ok('ajout depuis l\'explorateur', 'parapet' in get('wish', {})); await until(() => !p.$('.modal-wrap'));
+    await p.click('[data-t=explore]'); const q = p.$('#x-q'); q.value = 'parap'; q.dispatchEvent(new p.win.Event('input', { bubbles: true })); await W(200); ok('recherche', p.$$('.vc-row b').some((x) => x.textContent === 'parapet'));
+    q.value = 'Gardien de b'; q.dispatchEvent(new p.win.Event('input', { bubbles: true })); await W(500); ok('recherche par la traduction', p.$$('.vc-row b').some((x) => x.textContent === 'goalie'));
+    q.value = 'oeuf'; q.dispatchEvent(new p.win.Event('input', { bubbles: true })); await W(300); ok('recherche sans accents ni ligature', p.$$('.vc-row b').some((x) => x.textContent === 'egg'));
+    q.value = 'parap'; q.dispatchEvent(new p.win.Event('input', { bubbles: true })); await W(200); await p.click(p.$$('.vc-row').find((x) => x.querySelector('b').textContent === 'parapet')); await p.click('#x-wish'); ok('ajout depuis l\'explorateur', 'parapet' in get('wish', {})); await until(() => !p.$('.modal-wrap'));
     q.value = 'zzzz<b>'; q.dispatchEvent(new p.win.Event('input', { bubbles: true })); await W(200); ok('aucun résultat : dit clairement', /Aucun mot/.test(p.text())); q.value = ''; q.dispatchEvent(new p.win.Event('input', { bubbles: true })); await W(150); const st = p.$('#x-st'); st.value = 'wish'; st.dispatchEvent(new p.win.Event('change')); eq('filtre par état', p.$$('.vc-row').length, 1); st.value = ''; st.dispatchEvent(new p.win.Event('change'));
   });
   await group('Affichage : téléphone, tablette, sombre', async () => {

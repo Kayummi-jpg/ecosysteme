@@ -30,10 +30,13 @@
     LINES = p.join('\n').split('\n'); RANK = new Map(); LINES.forEach((l, i) => RANK.set(l.slice(0, l.indexOf('|')), i)); return true;
   }
   const wordAt = (r) => { const l = LINES[r]; return l.slice(0, l.indexOf('|')); };
-  function entry(r) { const x = LINES[r].split('|'); return { r, w: x[0], pos: x[1], lex: x[2], def: x[3], ex: x[4], syn: x[5] ? x[5].split(', ') : [] }; }
+  function entry(r) { const x = LINES[r].split('|'); return { r, w: x[0], pos: x[1], lex: x[2], def: x[3], ex: x[4], syn: x[5] ? x[5].split(', ') : [], fr: x[6] || (french(x[0]) || {}).fr || '' }; }
   const find = (w) => RANK.has(w) ? entry(RANK.get(w)) : null;
-  /** Traduction et exemple traduit, quand le mot est aussi dans la base du « Mot du jour ». */
+  /** Fiche du « Mot du jour », quand le mot y figure : un exemple de plus, ou la traduction si la liste gardée hors ligne est ancienne. */
   function french(w) { if (!FR || FR.n !== (window.ECO_WORDS || []).length) { FR = new Map((window.ECO_WORDS || []).map((x) => [x.w.toLowerCase(), x])); FR.n = (window.ECO_WORDS || []).length; } return FR.get(w); }
+  /** Traduction sans les variantes trop proches du mot anglais (« taconite »), pour l'exercice d'écriture. */
+  const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae');
+  const frHint = (e) => e.fr.split(/ ; |, /).filter((x) => { const t = plain(x); return mask(t, e.w) === t; }).join(', ');
   /** Cache dans un texte les formes du mot (« amusingly : in an amusing manner » donnerait la réponse). */
   function mask(text, w) {
     const stem = w.replace(/[^a-z].*$/, ''), n = stem.length <= 4 ? stem.length : Math.max(4, stem.length - 3);
@@ -92,11 +95,11 @@
   function details(e) {
     const f = french(e.w);
     return `<div class="vc-def"><div class="row wrap"><span class="chip">${POS[e.pos] || ''}</span><span class="chip">${themeOf(e.lex).name}</span><span class="small faint">rang ${fr(e.r + 1)}</span></div>
-      <p lang="en">${esc(e.def)}</p>${f ? `<p><b>${esc(f.fr)}</b></p>` : ''}
+      ${e.fr ? `<p class="vc-fr">${esc(e.fr)}</p>` : ''}<p lang="en">${esc(e.def)}</p>
       ${e.ex ? `<p class="vc-ex" lang="en">${hl(e)}</p>` : f && f.ex ? `<p class="vc-ex" lang="en">${esc(f.ex)}</p>` : ''}
       ${e.syn.length ? `<p class="small muted">Synonymes : <span lang="en">${esc(e.syn.join(', '))}</span></p>` : ''}</div>`;
   }
-  const report = (e) => App.reportBtn('Vocabulaire', 'vocab:' + e.w, e.w + ' = ' + e.def + (e.ex ? ' · ' + e.ex : ''));
+  const report = (e) => App.reportBtn('Vocabulaire', 'vocab:' + e.w, e.w + ' = ' + e.fr + ' · ' + e.def + (e.ex ? ' · ' + e.ex : ''));
 
   function renderToday(body) {
     const c = counts(), l = logOf(date()), p = prefs(), q = V.quota(p.goal, l.n, c.late), t = lastTest();
@@ -176,8 +179,8 @@
     };
     /* À partir de six jours d'intervalle : du sens vers le mot, à écrire (vocabulaire actif) */
     const typed = (it, e, c) => {
-      it.typed = true; const t0 = Date.now(), f = french(e.w);
-      frame(`<div class="ex-prompt">Écrivez le mot anglais</div><div class="ex-term ex-term-sm" lang="en">${esc(gloss(e) || mask(e.def, e.w))}</div>${f ? `<p>${esc(f.fr)}</p>` : ''}
+      it.typed = true; const t0 = Date.now(), f = frHint(e);
+      frame(`<div class="ex-prompt">Écrivez le mot anglais</div><div class="ex-term ex-term-sm" lang="en">${esc(gloss(e) || mask(e.def, e.w))}</div>${f ? `<p>${esc(f)}</p>` : ''}
         ${e.ex && mask(e.ex, e.w) !== e.ex ? `<p class="vc-ex" lang="en">${esc(mask(e.ex, e.w))}</p>` : ''}<p class="small muted">${POS[e.pos] || ''} · commence par « ${esc(e.w[0])} » · ${e.w.length} lettres</p>
         <input type="text" id="v-in" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Votre réponse" placeholder="Votre réponse">
         <p class="small" id="v-hint" role="status"></p><div class="row"><button class="btn ghost" id="v-dunno">Je ne sais pas</button><span class="spacer"></span><button class="btn primary" id="v-ok">Vérifier</button></div>`);
@@ -314,19 +317,23 @@
 
   /* ---------- Explorer ---------- */
   const F = { q: '', theme: '', band: '', st: '' };
+  const squash = (s) => plain(s).replace(/[^a-z0-9]+/g, ' ').trimStart();
+  let FRS = null; // traductions sans accents, préparées à la première recherche
+  const frText = (r) => { if (!FRS) FRS = LINES.map((l) => ' ' + squash(l.slice(l.lastIndexOf('|') + 1))); return FRS[r]; };
   function renderExplore(body) {
     const BANDS = V.strata(LINES.length); let shown = 50;
-    body.innerHTML = `<div class="card"><input type="search" id="x-q" lang="en" placeholder="Chercher un mot" aria-label="Chercher un mot" value="${esc(F.q)}"><div class="fields vc-filters" style="margin-top:12px">
+    body.innerHTML = `<div class="card"><input type="search" id="x-q" placeholder="Mot anglais ou français" aria-label="Chercher un mot anglais ou français" value="${esc(F.q)}"><div class="fields vc-filters" style="margin-top:12px">
       <label class="field"><span>Thème</span><select id="x-theme"><option value="">Tous</option>${THEMES.map((t) => `<option value="${t.id}">${t.name}</option>`).join('')}</select></label>
       <label class="field"><span>Fréquence (rang)</span><select id="x-band"><option value="">Toutes</option>${BANDS.map((b) => `<option value="${b.h}">${fr(b.from + 1)} à ${fr(b.to)}</option>`).join('')}</select></label>
       <label class="field"><span>État</span><select id="x-st"><option value="">Tous</option>${Object.keys(STATUS).filter(Boolean).map((k) => `<option value="${k}">${STATUS[k]}</option>`).join('')}</select></label></div><div id="x-list" style="margin-top:14px"></div></div>`;
     const list = body.querySelector('#x-list');
     const draw = () => {
-      const out = [], q = F.q.trim().toLowerCase(), b = F.band === '' ? null : BANDS[+F.band]; let total = 0;
-      const keep = (r) => { const w = wordAt(r); if (q && !w.startsWith(q)) return; if (F.st && statusOf(w) !== F.st) return; if (F.theme && themeOf(LINES[r].split('|', 3)[2]).id !== F.theme) return; total++; if (out.length < shown) out.push(r); };
+      const out = [], viaFr = [], q = F.q.trim().toLowerCase(), qf = q.length > 2 ? ' ' + squash(q) : '', b = F.band === '' ? null : BANDS[+F.band]; let total = 0;
+      const keep = (r) => { const w = wordAt(r); const en = !q || w.startsWith(q); if (!en && !(qf && frText(r).includes(qf))) return; if (F.st && statusOf(w) !== F.st) return; if (F.theme && themeOf(LINES[r].split('|', 3)[2]).id !== F.theme) return; total++; if (en) { if (out.length < shown) out.push(r); } else if (viaFr.length < shown) viaFr.push(r); };
       if (F.st) { const src = F.st === 'known' ? 'known' : F.st === 'wish' ? 'wish' : 'cards'; Object.keys(S.peek(src, {})).map((w) => RANK.get(w)).filter((r) => r !== undefined && (!b || (r >= b.from && r < b.to))).sort((x, y) => x - y).forEach(keep); }
       else for (let r = b ? b.from : 0, e = b ? b.to : LINES.length; r < e; r++) keep(r);
-      list.innerHTML = out.length ? `<p class="small muted">${fr(total)} mot${total > 1 ? 's' : ''}</p>${out.map((r) => { const e = entry(r), s = statusOf(e.w); return `<button type="button" class="vc-row" data-r="${r}"><b lang="en">${esc(e.w)}</b><span class="small muted" lang="en">${esc(e.def)}</span>${s ? `<span class="chip">${STATUS[s]}</span>` : ''}</button>`; }).join('')}${total > shown ? '<button class="btn" id="x-more" style="margin-top:12px">Afficher plus</button>' : ''}` : '<div class="empty">Aucun mot ne correspond.</div>';
+      if (viaFr.length) out.push(...viaFr.slice(0, shown - out.length)); // les mots anglais d'abord, puis ceux trouvés par leur traduction
+      list.innerHTML = out.length ? `<p class="small muted">${fr(total)} mot${total > 1 ? 's' : ''}</p>${out.map((r) => { const e = entry(r), s = statusOf(e.w); return `<button type="button" class="vc-row" data-r="${r}"><b lang="en">${esc(e.w)}</b><span class="vc-tr">${esc(e.fr)}</span><span class="small muted" lang="en">${esc(e.def)}</span>${s ? `<span class="chip">${STATUS[s]}</span>` : ''}</button>`; }).join('')}${total > shown ? '<button class="btn" id="x-more" style="margin-top:12px">Afficher plus</button>' : ''}` : '<div class="empty">Aucun mot ne correspond.</div>';
       const m = list.querySelector('#x-more'); if (m) m.onclick = () => { shown += 100; draw(); };
     };
     [['#x-theme', 'theme'], ['#x-band', 'band'], ['#x-st', 'st']].forEach(([id, k]) => { const s = body.querySelector(id); s.value = F[k]; s.onchange = () => { F[k] = s.value; shown = 50; draw(); }; });
@@ -373,5 +380,5 @@
     },
     widgetData() { const c = counts(), t = lastTest(); return { due: c.due, learnedToday: logOf(date()).n, estimate: t ? t.est : null }; },
   });
-  App.vocab = { ready, entry, find, options, mask, gloss, pickNew, buildQueue, counts, getRun, startRank, size: () => LINES ? LINES.length : 0 }; // utilisé par tests/
+  App.vocab = { ready, entry, find, options, mask, frHint, gloss, pickNew, buildQueue, counts, getRun, startRank, size: () => LINES ? LINES.length : 0 }; // utilisé par tests/
 })();
